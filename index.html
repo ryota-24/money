@@ -944,6 +944,19 @@ body.core-lock { overflow: hidden; }
 @keyframes waveAct { 0%, 100% { transform: scaleY(0.2); } 50% { transform: scaleY(1); } }
 .page.revealed .wave-strip { display: none; }
 
+/* --- v24: ホーム常時表示の予測ストリップ＆ガイド --- */
+.hud-forecast { margin: 14px auto 0; max-width: 340px; padding: 10px 14px; border: 1px solid rgba(var(--accent-rgb), 0.35); border-radius: 12px; background: rgba(2, 10, 18, 0.55); text-align: center; }
+.hud-forecast-k { font-size: 11px; letter-spacing: 0.08em; color: var(--accent); }
+.hud-forecast-v { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.hud-forecast-s { font-size: 11px; opacity: 0.85; line-height: 1.5; }
+.hud-guide { margin: 12px 0 0; padding: 12px 14px; border: 1px solid rgba(var(--accent-rgb), 0.25); border-radius: 12px; background: rgba(2, 10, 18, 0.45); text-align: left; }
+.hud-guide-title { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: var(--accent); margin-bottom: 8px; }
+.hud-guide-line { font-size: 12.5px; line-height: 1.9; }
+.hud-sched-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; line-height: 2; border-bottom: 1px dashed rgba(255,255,255,0.08); }
+.hud-sched-row:last-child { border-bottom: none; }
+.hud-sched-row .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-sched-row .amt.plus { color: #34D399; }
+
 /* --- セクション見出しのHUD化（共有クラス .hud-sec を .card-title に付与） --- */
 .card-title.hud-sec { letter-spacing: 0.16em; text-shadow: 0 0 14px rgba(var(--accent-rgb), 0.35); padding-bottom: 9px; background-image: linear-gradient(90deg, rgba(var(--accent-rgb), 0.5), rgba(var(--accent-rgb), 0) 78%); background-size: 100% 1px; background-repeat: no-repeat; background-position: 0 100%; }
 .hud-ro { font-size: 10px; font-weight: 800; letter-spacing: 0.1em; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: none; }
@@ -1273,6 +1286,11 @@ main.warping { animation: pageWarp 0.35s ease-out; }
       <div class="core-hint" id="coreHint-home">長押しで詳細</div>
       <button type="button" class="core-collapse-btn" id="homeCollapseBtn">▲ しまう</button>
       <div class="wave-strip" id="waveStrip" aria-hidden="true"></div>
+      <div class="hud-forecast" id="hudForecast">
+        <div class="hud-forecast-k" id="hudForecastK">次の次の引落まで入れた予測</div>
+        <div class="hud-forecast-v" id="hudForecastVal">—</div>
+        <div class="hud-forecast-s" id="hudForecastSub">—</div>
+      </div>
     </div>
     <div class="sheet-details" id="details-home" hidden>
     <div class="hud-shell">
@@ -1335,6 +1353,19 @@ main.warping { animation: pageWarp 0.35s ease-out; }
         <button type="button" class="hud-act" id="hudActExpense">＋ 支出を記録</button>
         <button type="button" class="hud-act" id="hudActFixed">＋ 固定費追加</button>
         <button type="button" class="hud-act" id="hudActNisa">＋ NISA追加</button>
+      </div>
+
+      <div class="hud-guide">
+        <div class="hud-guide-title">これからの入出金予定（次の次の引落まで）</div>
+        <div id="homeSchedList"></div>
+      </div>
+
+      <div class="hud-guide">
+        <div class="hud-guide-title">入力のしかた（いつ・どこに）</div>
+        <div class="hud-guide-line">・使ったお金 → その都度「＋支出を記録」</div>
+        <div class="hud-guide-line">・カードの請求額 → 確定したら月1回、「クレカ・現金」の下の欄へ</div>
+        <div class="hud-guide-line">・固定費 → 変わった時だけ「固定費・収入」で直す</div>
+        <div class="hud-guide-line">・給料と残高 → 給料日に「固定費・収入」の先頭で更新</div>
       </div>
     </div>
     </div>
@@ -1405,6 +1436,7 @@ main.warping { animation: pageWarp 0.35s ease-out; }
   <div class="page" id="p-card" hidden>
     <div class="card">
       <div class="card-title"><span>利用状況の入力（クレカ / 現金）</span><span class="hud-ro" id="roCardNext"></span></div>
+      <div class="sub" style="margin-bottom:8px">使ったお金は、その都度ここに記録してください。カードの請求額は確定したら、下の「確定済みの今月請求額」に月1回入れるだけです（記録した分と二重に数えることはありません）。</div>
       <div class="seg" id="payMethodSeg">
         <button type="button" data-m="card" class="on">クレカ払い</button>
         <button type="button" data-m="cash">現金払い</button>
@@ -1532,6 +1564,7 @@ main.warping { animation: pageWarp 0.35s ease-out; }
       <div class="card-title">
         <span>現在の残高・毎月の給料設定</span>
       </div>
+      <div class="sub" style="margin-bottom:8px">残高と給料は、給料日にここを更新してください。固定費は変わった時だけ、下で追加・変更すればOKです（毎月入れる必要はありません）。</div>
       <div class="grid2">
         <div>
           <label for="set_bank">現在の銀行口座残高</label>
@@ -4138,19 +4171,51 @@ document.addEventListener('DOMContentLoaded', function() {
     var liquid = (S.bank || 0) + (S.cash || 0);
     var nisaTot = sum(S.nisaH, function(h) { return h.bal || 0; });
     var nisaMo = sum(S.nisaH, function(h) { return h.mo || 0; });
-    var cardEv = null;
-    for (var off = 0; off <= 2 && !cardEv; off++) {
-      var evs = events;
-      if (off > 0) { var ym = shiftYearMonth(cy, cm, off); evs = getMonthEvents(ym.year, ym.month, null); }
-      for (var i = 0; i < evs.length; i++) { if (evs[i].tag === 'クレカ') { cardEv = evs[i]; break; } }
+    // 月別イベントのキャッシュ（当月は今日以降のみ、他月は全件）
+    var evCache = {};
+    evCache[ymKey(cy, cm)] = events;
+    function monthEvs(y, m) {
+      var k = ymKey(y, m);
+      if (!evCache[k]) evCache[k] = getMonthEvents(y, m, null);
+      return evCache[k];
     }
+    // カード引落を最大2件拾う（次回・次の次）
+    var cardEv = null, cardEv2 = null;
+    for (var off = 0; off <= 5 && !cardEv2; off++) {
+      var ym2 = shiftYearMonth(cy, cm, off);
+      var evs2 = monthEvs(ym2.year, ym2.month);
+      for (var i2 = 0; i2 < evs2.length; i2++) {
+        if (evs2[i2].tag !== 'クレカ') continue;
+        if (!cardEv) cardEv = evs2[i2];
+        else if (evs2[i2].date > cardEv.date) { cardEv2 = evs2[i2]; break; }
+      }
+    }
+    // v24: 資産総額は「次の次の引落日時点の予測残高（入金込み）」で計算する
+    var horizon = cardEv2 ? cardEv2.date : null;
+    var projIn = 0, projOut = 0, upcoming = [];
+    if (horizon) {
+      for (var off3 = 0; off3 <= 6; off3++) {
+        var ym3 = shiftYearMonth(cy, cm, off3);
+        var evs3 = monthEvs(ym3.year, ym3.month);
+        for (var i3 = 0; i3 < evs3.length; i3++) {
+          var e3 = evs3[i3];
+          if (e3.date > horizon) continue;
+          if (e3.sign > 0) projIn += e3.amount; else projOut += e3.amount;
+          upcoming.push(e3);
+        }
+        if (ym3.year === horizon.getFullYear() && ym3.month === horizon.getMonth()) break;
+      }
+      upcoming.sort(function(a, b) { return a.date - b.date; });
+    }
+    var netAssets = horizon ? (liquid + (projIn - projOut) + nisaTot) : ((liquid + nisaTot) - monthOut);
     var sch = (S.scholarships && S.scholarships[0]) || null;
     return {
       monthIn: monthIn, monthOut: monthOut, net: monthIn - monthOut,
       liquid: liquid, nisaTot: nisaTot, nisaMo: nisaMo,
       totalAssets: liquid + nisaTot,
-      netAssets: (liquid + nisaTot) - monthOut,
-      cardEv: cardEv,
+      netAssets: netAssets,
+      horizon: horizon, projIn: projIn, projOut: projOut, upcoming: upcoming,
+      cardEv: cardEv, cardEv2: cardEv2,
       fixedTot: monthTotal(curKey),
       schBal: sch ? (sch.remainingPrincipal || 0) : 0,
       schCount: sch ? (sch.remainingInstallments || 0) : 0,
@@ -4322,7 +4387,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $('hudDate').textContent = d.now.getFullYear() + '.' + ('0' + (d.now.getMonth() + 1)).slice(-2) + '.' + ('0' + d.now.getDate()).slice(-2) + ' ' + wd;
     $('hudNet').textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE';
     D.metrics = [
-      { label: '資産総額', value: yen(d.netAssets), sub: '支払予定 −' + yen(d.monthOut) + ' 差引後（手元 ' + yen(d.liquid) + ' ＋ NISA ' + yen(d.nisaTot) + '）', neg: d.netAssets < 0, num: d.netAssets },
+      { label: '資産総額', value: yen(d.netAssets), sub: d.horizon ? ((d.horizon.getMonth() + 1) + '/' + d.horizon.getDate() + 'の引落まで入れた予測（入金込み）') : ('支払予定 −' + yen(d.monthOut) + ' 差引後（手元 ' + yen(d.liquid) + ' ＋ NISA ' + yen(d.nisaTot) + '）'), neg: d.netAssets < 0, num: d.netAssets },
       { label: '今月の収支', value: (d.net > 0 ? '+' : '') + yen(d.net), sub: '収入 ' + yen(d.monthIn) + ' ／ 支出 ' + yen(d.monthOut), neg: d.net < 0, num: d.net, plus: true },
       { label: 'NISA評価額', value: yen(d.nisaTot), sub: '毎月積立 ' + yen(d.nisaMo), neg: false, num: d.nisaTot },
       { label: '奨学金残高', value: yen(d.schBal), sub: d.schCount > 0 ? '残り ' + d.schCount + ' 回' : '—', neg: false, num: d.schBal }
@@ -4334,6 +4399,35 @@ document.addEventListener('DOMContentLoaded', function() {
     $('hudPOut').textContent = yen(d.monthOut);
     $('hudPNisa').textContent = yen(d.nisaTot);
     $('hudPNisaSub').textContent = '月積立 ' + yen(d.nisaMo);
+    // v24: 常時表示の予測ストリップ＆予定リスト
+    var fVal = $('hudForecastVal'), fSub = $('hudForecastSub'), fK = $('hudForecastK');
+    if (fVal && fSub) {
+      if (d.horizon && d.cardEv) {
+        if (fK) fK.textContent = (d.horizon.getMonth() + 1) + '/' + d.horizon.getDate() + 'の引落が終わった時点の予測（NISA込み）';
+        fVal.textContent = yen(d.netAssets);
+        fSub.textContent = '次回 ' + (d.cardEv.date.getMonth() + 1) + '/' + d.cardEv.date.getDate() + ' ' + yen(d.cardEv.amount) + ' 引落 → 次の次 ' + (d.horizon.getMonth() + 1) + '/' + d.horizon.getDate() + ' ' + yen(d.cardEv2.amount) + ' 引落。その間の入金 ' + yen(d.projIn) + ' も計算に入っています';
+      } else {
+        if (fK) fK.textContent = '資産総額';
+        fVal.textContent = yen(d.netAssets);
+        fSub.textContent = 'カード引落の予定がまだ無いため、今月分のみで計算しています';
+      }
+    }
+    var schedBox = $('homeSchedList');
+    if (schedBox) {
+      schedBox.textContent = '';
+      if (d.upcoming && d.upcoming.length) {
+        var wds = ['日', '月', '火', '水', '木', '金', '土'];
+        d.upcoming.slice(0, 10).forEach(function(e) {
+          var row = el('div', 'hud-sched-row');
+          var left = el('span', '', (e.date.getMonth() + 1) + '/' + e.date.getDate() + '（' + wds[e.date.getDay()] + '）' + (e.title || ''));
+          var right = el('span', 'amt' + (e.sign > 0 ? ' plus' : ''), (e.sign > 0 ? '+' : '−') + yen(e.amount));
+          row.appendChild(left); row.appendChild(right);
+          schedBox.appendChild(row);
+        });
+      } else {
+        schedBox.appendChild(el('div', 'hud-guide-line', '予定はまだありません'));
+      }
+    }
     if (d.cardEv) {
       $('hudPCard').textContent = yen(d.cardEv.amount);
       $('hudPCardSub').textContent = (d.cardEv.date.getMonth() + 1) + '/' + d.cardEv.date.getDate() + ' 引落予定';
