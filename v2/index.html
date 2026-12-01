@@ -172,6 +172,12 @@
           <option value="12">12回</option>
           <option value="24">24回</option>
         </select>
+        <label>入力した引落額に、この買い物は含まれている？</label>
+        <select id="expInBill">
+          <option value="1">含まれている（追加で引かない）</option>
+          <option value="0">含まれていない（追加で引く）</option>
+        </select>
+        <div class="sub">引落額をまだ入れていない月は、どちらでも見積りに入ります。引落額を入れた後に買った分は「含まれていない」を選んでください。</div>
       </div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600">
         <input type="checkbox" id="expIsExp" style="width:auto"> 経費の立て替え（後で戻ってくる）
@@ -197,7 +203,7 @@
 
     <div class="card">
       <h2>カードの引落額（確定・暫定） <span class="when">月1回・分かったら</span></h2>
-      <div class="sub">引落額が分かったら（暫定でもOK）、その引落月の分を入れてください。<strong>入れた月は、この金額だけが引落額になります。</strong>カード払いの固定費や記録した分は、この金額の中に含まれているものとして扱うので、足し算はしません（二重計上になりません）。</div>
+      <div class="sub">引落額が分かったら（暫定でもOK）、その引落月の分を入れてください。<strong>入れた月は、この金額が引落額の土台になります。</strong>カード払いの固定費や「含まれている」と記録した分は足し算しません（二重計上防止）。ただし記録の時に「含まれていない」と選んだ買い物は、この金額に追加されます。</div>
       <label>引落月</label>
       <select id="billMonth"></select>
       <div class="sub" id="billEstHint"></div>
@@ -403,8 +409,11 @@ function installmentAmount(total, sp, idx) {
   var base = Math.floor(total / sp), rem = total - base * sp;
   return idx === 0 ? base + rem : base;
 }
-function logInstallmentForMonth(e, ty, tm) {
+function logInstallmentForMonth(e, ty, tm, billEntered) {
   if (e.m !== 'card') return 0;
+  // その月の引落額が入力済みで、この買い物が「含まれている」扱いなら足さない。
+  // 「含まれていない」買い物だけが、入力した引落額に追加される。
+  if (billEntered && e.inBill !== false) return 0;
   var sp = Math.max(1, num(e.sp) || 1);
   var used = parseDateStr(e.date); if (!used) return 0;
   var firstPay = cardPaymentDate(used);
@@ -426,14 +435,19 @@ function estimateCardDebit(y, m) {
     });
   });
   var logC = 0;
-  S.log.forEach(function(e) { logC += logInstallmentForMonth(e, y, m); });
+  S.log.forEach(function(e) { logC += logInstallmentForMonth(e, y, m, false); });
   return fixedC + logC;
 }
 function cardDebitForMonth(y, m) {
   var key = ymKey(y, m);
-  // 引落額が入力されている月は、その金額だけが引落額になる。
-  // カード払いの固定費・記録はその中に含まれるものとして扱い、足し算しない（二重計上防止）。
-  if (S.cardBills[key] > 0) return { amount: S.cardBills[key], confirmed: true };
+  // 引落額が入力されている月は、その金額が土台になる。
+  // カード払いの固定費と「含まれている」記録はその中に含まれるものとして扱い、足し算しない（二重計上防止）。
+  // ただし「含まれていない」と記録された買い物だけは、入力した額に追加される。
+  if (S.cardBills[key] > 0) {
+    var add = 0;
+    S.log.forEach(function(e) { add += logInstallmentForMonth(e, y, m, true); });
+    return { amount: S.cardBills[key] + add, confirmed: true };
+  }
   return { amount: estimateCardDebit(y, m), confirmed: false };
 }
 
@@ -612,7 +626,7 @@ function renderRecord() {
     var e = it.e, d = parseDateStr(e.date);
     var row = document.createElement('div'); row.className = 'item';
     var label = it.kind === 'log'
-      ? (esc(e.n || '支出') + '（' + (e.m === 'card' ? 'カード' : '現金') + (num(e.sp) > 1 ? '・' + e.sp + '回払い' : '') + (e.isExp ? '・経費立て替え' : '') + '）')
+      ? (esc(e.n || '支出') + '（' + (e.m === 'card' ? 'カード' : '現金') + (num(e.sp) > 1 ? '・' + e.sp + '回払い' : '') + (e.m === 'card' && e.inBill === false ? '・引落額への追加分' : '') + (e.isExp ? '・経費立て替え' : '') + '）')
       : (esc(e.n || '臨時収入') + '（収入）');
     row.innerHTML = '<div class="head"><span class="nm">' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + label + '</span><span class="amt ' + (it.kind === 'log' ? 'minus' : 'plus') + '">' + (it.kind === 'log' ? '−' : '+') + yen(e.a) + '</span></div>';
     var ops = document.createElement('div'); ops.className = 'ops';
@@ -756,6 +770,14 @@ function updateExpPreview() {
   var used = parseDateStr($('expDate').value); if (!used) { pv.textContent = ''; return; }
   var sp = num($('expSplit').value) || 1;
   var first = cardPaymentDate(used);
+  var billKey = ymKey(first.getFullYear(), first.getMonth());
+  var billAmt = num(S.cardBills[billKey]);
+  if (billAmt > 0) {
+    pv.textContent = $('expInBill').value === '1'
+      ? ('→ ' + (first.getMonth() + 1) + '月' + first.getDate() + '日の引落額 ' + yen(billAmt) + ' は入力済みです。この買い物はその中に含まれている扱いにします（追加しません）。')
+      : ('→ ' + (first.getMonth() + 1) + '月' + first.getDate() + '日の引落額 ' + yen(billAmt) + '（入力済み）に、この買い物を追加して計算します。');
+    return;
+  }
   if (sp <= 1) {
     pv.textContent = '→ ' + (first.getMonth() + 1) + '月' + first.getDate() + '日のカード引落に入ります。';
   } else {
@@ -763,7 +785,7 @@ function updateExpPreview() {
     pv.textContent = '→ ' + (first.getMonth() + 1) + '月〜' + (lastYm.month + 1) + '月のカード引落に、' + sp + '回に分けて入ります（1回あたり約 ' + yen(installmentAmount(a, sp, 1)) + '）。';
   }
 }
-['expAmt', 'expDate', 'expSplit'].forEach(function(id) { $(id).addEventListener('input', updateExpPreview); $(id).addEventListener('change', updateExpPreview); });
+['expAmt', 'expDate', 'expSplit', 'expInBill'].forEach(function(id) { $(id).addEventListener('input', updateExpPreview); $(id).addEventListener('change', updateExpPreview); });
 $('expIsExp').onchange = function() {
   $('expReturnWrap').hidden = !$('expIsExp').checked;
   if ($('expIsExp').checked && !$('expReturnDate').value) {
@@ -779,12 +801,13 @@ $('expAddBtn').onclick = function() {
     id: uid(), date: $('expDate').value || dateStr(today0()), a: a,
     n: $('expNote').value.trim() || '支出', m: expMethod,
     sp: expMethod === 'card' ? (num($('expSplit').value) || 1) : 1,
+    inBill: expMethod === 'card' ? ($('expInBill').value === '1') : true,
     firstInConfirmed: false, isExp: isExp,
     expDate: isExp ? $('expReturnDate').value : '', expReturned: false
   });
   if (expMethod === 'cash') S.cash = num(S.cash) - a;
   save();
-  $('expAmt').value = ''; $('expNote').value = ''; $('expSplit').value = '1';
+  $('expAmt').value = ''; $('expNote').value = ''; $('expSplit').value = '1'; $('expInBill').value = '1';
   $('expIsExp').checked = false; $('expReturnWrap').hidden = true;
   renderAll(); toast('記録しました');
 };
@@ -931,7 +954,7 @@ function importOldFormat(old) {
       return {
         id: e.id || uid(), date: e.t ? dateStr(new Date(e.t)) : dateStr(t0),
         a: num(e.a), n: e.n || '支出', m: e.m === 'cash' ? 'cash' : 'card',
-        sp: num(e.sp) || 1, firstInConfirmed: !!e.firstInConfirmed,
+        sp: num(e.sp) || 1, inBill: true, firstInConfirmed: !!e.firstInConfirmed,
         isExp: !!e.isExp, expDate: e.expDate || '', expReturned: !!e.expReturned
       };
     });
