@@ -113,13 +113,14 @@
   <!-- ホーム -->
   <section class="page on" id="page-home">
     <div class="card hero">
-      <h2>今、自由に使えるお金</h2>
+      <h2>口座の残り（自由に使える分）</h2>
       <div class="big yen" id="freeNowVal">—</div>
       <div class="sub" id="freeNowSub">—</div>
-      <div class="rowline"><span>今の手元（口座＋現金）</span><span class="amt" id="freeLiquid">—</span></div>
+      <div class="rowline"><span>口座残高（貯金を除く）</span><span class="amt" id="freeLiquid">—</span></div>
       <div class="rowline"><span>次回カード引落</span><span class="amt" id="freeCard1">—</span></div>
       <div class="rowline"><span>次の次カード引落</span><span class="amt" id="freeCard2">—</span></div>
-      <div class="rowline"><span>その他の確定した支払い（固定費・奨学金）</span><span class="amt" id="freeOther">—</span></div>
+      <div class="rowline"><span>固定費・奨学金の引落</span><span class="amt" id="freeOther">—</span></div>
+      <div class="rowline"><span>現金（別枠）</span><span class="amt" id="freeCash">—</span></div>
     </div>
 
     <div class="card">
@@ -132,6 +133,7 @@
     <div class="card">
       <h2>今の資産</h2>
       <div class="rowline"><span>口座</span><span class="amt yen" id="nowBank">—</span></div>
+      <div class="rowline"><span>（うち貯金）</span><span class="amt yen" id="nowSaving">—</span></div>
       <div class="rowline"><span>現金</span><span class="amt yen" id="nowCash">—</span></div>
       <div class="rowline"><span>NISA</span><span class="amt yen" id="nowNisa">—</span></div>
       <div class="rowline"><span class="nm"><strong>合計</strong></span><span class="amt yen" id="nowTotal">—</span></div>
@@ -194,10 +196,11 @@
     </div>
 
     <div class="card">
-      <h2>カードの確定請求額 <span class="when">月1回・確定したら</span></h2>
-      <div class="sub">カード会社から請求額が確定したら、その引落月の分を入れてください。入れた月は、この金額が引落額のすべてになります（記録した分と二重に数えません）。</div>
+      <h2>カードの引落額（確定・暫定） <span class="when">月1回・分かったら</span></h2>
+      <div class="sub">引落額が分かったら（暫定でもOK）、その引落月の分を入れてください。<strong>入れた月は、この金額だけが引落額になります。</strong>カード払いの固定費や記録した分は、この金額の中に含まれているものとして扱うので、足し算はしません（二重計上になりません）。</div>
       <label>引落月</label>
       <select id="billMonth"></select>
+      <div class="sub" id="billEstHint"></div>
       <label>確定額（円）</label>
       <input type="number" id="billAmt" inputmode="numeric" placeholder="例：85000">
       <button type="button" class="btn" id="billAddBtn">保存する</button>
@@ -292,6 +295,9 @@
       <h2>今の残高 <span class="when">給料日などに更新</span></h2>
       <label>口座残高（円）</label>
       <input type="number" id="setBank" inputmode="numeric">
+      <label>うち貯金（使わない分・円）</label>
+      <input type="number" id="setSaving" inputmode="numeric">
+      <div class="sub">貯金に入れた分は「口座の残り」の計算から外します。</div>
       <label>現金（円）</label>
       <input type="number" id="setCash" inputmode="numeric">
       <label>毎月の手取り給料（円）</label>
@@ -357,7 +363,7 @@ var uidC = 0;
 function uid() { return 'id' + Date.now().toString(36) + (uidC++).toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
 
 var S = {
-  bank: 0, cash: 0, income: 0, payDay: 10,
+  bank: 0, cash: 0, saving: 0, income: 0, payDay: 10,
   cardDay: 26, closingDay: 15, payMonthOffset: 1,
   fixed: [], extraIncomes: [], bonuses: [],
   scholarships: [], nisa: [], log: [], tempIncomes: [],
@@ -408,9 +414,7 @@ function logInstallmentForMonth(e, ty, tm) {
   if (e.firstInConfirmed && diff === 0) return 0;
   return installmentAmount(num(e.a), sp, diff);
 }
-function cardDebitForMonth(y, m) {
-  var key = ymKey(y, m);
-  if (S.cardBills[key] > 0) return { amount: S.cardBills[key], confirmed: true };
+function estimateCardDebit(y, m) {
   var fixedC = 0;
   var off = num(S.payMonthOffset) || 1;
   [-off, -(off + 1), -(off + 2)].forEach(function(back) {
@@ -423,7 +427,14 @@ function cardDebitForMonth(y, m) {
   });
   var logC = 0;
   S.log.forEach(function(e) { logC += logInstallmentForMonth(e, y, m); });
-  return { amount: fixedC + logC, confirmed: false };
+  return fixedC + logC;
+}
+function cardDebitForMonth(y, m) {
+  var key = ymKey(y, m);
+  // 引落額が入力されている月は、その金額だけが引落額になる。
+  // カード払いの固定費・記録はその中に含まれるものとして扱い、足し算しない（二重計上防止）。
+  if (S.cardBills[key] > 0) return { amount: S.cardBills[key], confirmed: true };
+  return { amount: estimateCardDebit(y, m), confirmed: false };
 }
 
 /* ================= 奨学金の予定 ================= */
@@ -451,7 +462,7 @@ function monthEvents(y, m, fromDate) {
   });
   var cd = cardDebitForMonth(y, m);
   if (cd.amount > 0) {
-    push({ date: dateInMonth(y, m, num(S.cardDay)), title: 'カード引落' + (cd.confirmed ? '（確定額）' : '（見積り）'), amount: cd.amount, sign: -1, tag: 'カード' });
+    push({ date: dateInMonth(y, m, num(S.cardDay)), title: 'カード引落' + (cd.confirmed ? '（入力した額）' : '（見積り）'), amount: cd.amount, sign: -1, tag: 'カード', confirmed: cd.confirmed });
   }
   scholarshipEvents(y, m).forEach(push);
   if (num(S.income) > 0) push({ date: dateInMonth(y, m, num(S.payDay)), title: '給料', amount: num(S.income), sign: 1, tag: '給料' });
@@ -498,7 +509,7 @@ function computeForecast() {
     var evNow = evs(cy, cm, t0);
     var outNow = evNow.filter(function(e) { return e.sign < 0; }).reduce(function(s, e) { return s + e.amount; }, 0);
     var inNow = evNow.filter(function(e) { return e.sign > 0; }).reduce(function(s, e) { return s + e.amount; }, 0);
-    return { horizon: null, card1: cardEvs[0] || null, card2: null, projIn: inNow, projOut: outNow, forecast: liquid + inNow - outNow + nisaTot, freeNow: liquid - outNow, otherOut: outNow - (cardEvs[0] ? cardEvs[0].amount : 0), liquid: liquid, nisaTot: nisaTot, schedule: evNow };
+    return { horizon: null, card1: cardEvs[0] || null, card2: null, projIn: inNow, projOut: outNow, forecast: liquid + inNow - outNow + nisaTot, freeNow: liquid - outNow, bankFree: (num(S.bank) - num(S.saving)) - outNow, otherOut: outNow - (cardEvs[0] ? cardEvs[0].amount : 0), liquid: liquid, nisaTot: nisaTot, schedule: evNow };
   }
   var horizon = cardEvs[1].date;
   var projIn = 0, projOut = 0, schedule = [];
@@ -512,7 +523,7 @@ function computeForecast() {
     if (ym2.year === horizon.getFullYear() && ym2.month === horizon.getMonth()) break;
   }
   schedule.sort(function(a, b) { return (a.date - b.date) || (b.sign - a.sign); });
-  return { horizon: horizon, card1: cardEvs[0], card2: cardEvs[1], projIn: projIn, projOut: projOut, forecast: liquid + projIn - projOut + nisaTot, freeNow: liquid - projOut, otherOut: projOut - cardEvs[0].amount - cardEvs[1].amount, liquid: liquid, nisaTot: nisaTot, schedule: schedule };
+  return { horizon: horizon, card1: cardEvs[0], card2: cardEvs[1], projIn: projIn, projOut: projOut, forecast: liquid + projIn - projOut + nisaTot, freeNow: liquid - projOut, bankFree: (num(S.bank) - num(S.saving)) - projOut, otherOut: projOut - cardEvs[0].amount - cardEvs[1].amount, liquid: liquid, nisaTot: nisaTot, schedule: schedule };
 }
 </script>
 <script>
@@ -522,15 +533,16 @@ function renderHome() {
   var f = computeForecast();
   var now = new Date();
   $('todayLabel').textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日（' + WD[now.getDay()] + '）';
-  // メイン：今、自由に使えるお金（手元 − 確定した支払い。収入は入れない）
-  $('freeNowVal').textContent = yen(f.freeNow);
+  // メイン：口座の残り（貯金を除いた口座残高 − これからの引落。収入・現金・NISAは入れない）
+  $('freeNowVal').textContent = yen(f.bankFree);
   $('freeNowSub').textContent = f.horizon
-    ? ('今の手元 ' + yen(f.liquid) + ' から、' + (f.horizon.getMonth() + 1) + '月' + f.horizon.getDate() + '日の引落までに払うことが決まっている ' + yen(f.projOut) + ' を引いた額です。これからの収入は入れていません。')
-    : ('今の手元 ' + yen(f.liquid) + ' から、今月の残りの支払い ' + yen(f.projOut) + ' を引いた額です。これからの収入は入れていません。');
-  $('freeLiquid').textContent = yen(f.liquid);
-  $('freeCard1').textContent = f.card1 ? ('−' + yen(f.card1.amount) + '（' + (f.card1.date.getMonth() + 1) + '/' + f.card1.date.getDate() + '）') : '—';
-  $('freeCard2').textContent = f.card2 ? ('−' + yen(f.card2.amount) + '（' + (f.card2.date.getMonth() + 1) + '/' + f.card2.date.getDate() + '）') : '—';
+    ? ('貯金を除いた口座残高 ' + yen(num(S.bank) - num(S.saving)) + ' から、' + (f.horizon.getMonth() + 1) + '月' + f.horizon.getDate() + '日の引落までに口座から落ちる ' + yen(f.projOut) + ' を引いた額です。収入は入れていません。')
+    : ('貯金を除いた口座残高 ' + yen(num(S.bank) - num(S.saving)) + ' から、今月の残りの引落 ' + yen(f.projOut) + ' を引いた額です。収入は入れていません。');
+  $('freeLiquid').textContent = yen(num(S.bank) - num(S.saving));
+  $('freeCard1').textContent = f.card1 ? ('−' + yen(f.card1.amount) + '（' + (f.card1.date.getMonth() + 1) + '/' + f.card1.date.getDate() + '・' + (f.card1.confirmed ? '入力した額' : '見積り') + '）') : '—';
+  $('freeCard2').textContent = f.card2 ? ('−' + yen(f.card2.amount) + '（' + (f.card2.date.getMonth() + 1) + '/' + f.card2.date.getDate() + '・' + (f.card2.confirmed ? '入力した額' : '見積り') + '）') : '—';
   $('freeOther').textContent = f.otherOut > 0 ? ('−' + yen(f.otherOut)) : '¥0';
+  $('freeCash').textContent = yen(S.cash);
   // 参考：収入まで入れた予測
   if (f.horizon) {
     $('heroForecast').textContent = yen(f.forecast);
@@ -541,6 +553,7 @@ function renderHome() {
   }
   $('heroProjIn').textContent = '+' + yen(f.projIn);
   $('nowBank').textContent = yen(S.bank);
+  $('nowSaving').textContent = yen(S.saving);
   $('nowCash').textContent = yen(S.cash);
   $('nowNisa').textContent = yen(f.nisaTot);
   $('nowTotal').textContent = yen(f.liquid + f.nisaTot);
@@ -575,6 +588,7 @@ function renderRecord() {
     sel.appendChild(o);
   }
   if (cur) sel.value = cur;
+  updateBillEstHint();
   var bl = $('billList'); bl.innerHTML = '';
   var keys = Object.keys(S.cardBills).filter(function(k) { return num(S.cardBills[k]) > 0; }).sort();
   if (!keys.length) bl.innerHTML = '<div class="empty">まだ確定額は入っていません。</div>';
@@ -689,6 +703,7 @@ function renderFixed() {
 
 function renderSettings() {
   if (document.activeElement !== $('setBank')) $('setBank').value = S.bank || '';
+  if (document.activeElement !== $('setSaving')) $('setSaving').value = S.saving || '';
   if (document.activeElement !== $('setCash')) $('setCash').value = S.cash || '';
   if (document.activeElement !== $('setIncome')) $('setIncome').value = S.income || '';
   if (document.activeElement !== $('setPayDay')) $('setPayDay').value = S.payDay;
@@ -780,6 +795,17 @@ $('incAddBtn').onclick = function() {
   save(); $('incAmt').value = ''; $('incNote').value = '';
   renderAll(); toast('記録しました');
 };
+function updateBillEstHint() {
+  var hint = $('billEstHint'); if (!hint) return;
+  var k = $('billMonth').value; if (!k) { hint.textContent = ''; return; }
+  var p = k.split('-').map(Number);
+  var est = estimateCardDebit(p[0], p[1] - 1);
+  var entered = num(S.cardBills[k]);
+  hint.textContent = entered > 0
+    ? ('この月は入力した額 ' + yen(entered) + ' だけを引落額にします（見積り ' + yen(est) + ' は使いません）。')
+    : ('この月の引落額を入れない場合、見積りは ' + yen(est) + ' です（カード払いの固定費と記録から計算）。');
+}
+$('billMonth').addEventListener('change', updateBillEstHint);
 $('billAddBtn').onclick = function() {
   var a = num($('billAmt').value), k = $('billMonth').value;
   if (a <= 0 || !k) { toast('金額を入れてください'); return; }
@@ -831,7 +857,7 @@ $('scAddBtn').onclick = function() {
 
 /* ================= 設定タブの操作 ================= */
 $('setSaveBtn').onclick = function() {
-  S.bank = num($('setBank').value); S.cash = num($('setCash').value);
+  S.bank = num($('setBank').value); S.saving = num($('setSaving').value); S.cash = num($('setCash').value);
   S.income = num($('setIncome').value); S.payDay = num($('setPayDay').value);
   save(); renderAll(); toast('保存しました');
 };
@@ -863,6 +889,7 @@ $('resetBtn').onclick = function() {
 function importOldFormat(old) {
   var t0 = today0();
   if (old.bank !== undefined) S.bank = num(old.bank);
+  if (old.saving !== undefined) S.saving = num(old.saving);
   if (old.cash !== undefined) S.cash = num(old.cash);
   if (old.income !== undefined) S.income = num(old.income);
   if (old.payDay !== undefined) S.payDay = num(old.payDay);
@@ -931,7 +958,7 @@ $('importBtn').onclick = function() {
     importOldFormat(data);
     toast('旧アプリのデータを引き継ぎました');
   } else {
-    ['bank', 'cash', 'income', 'payDay', 'cardDay', 'closingDay', 'payMonthOffset', 'fixed', 'extraIncomes', 'bonuses', 'scholarships', 'nisa', 'log', 'tempIncomes', 'cardBills'].forEach(function(k) {
+    ['bank', 'cash', 'saving', 'income', 'payDay', 'cardDay', 'closingDay', 'payMonthOffset', 'fixed', 'extraIncomes', 'bonuses', 'scholarships', 'nisa', 'log', 'tempIncomes', 'cardBills'].forEach(function(k) {
       if (data[k] !== undefined) S[k] = data[k];
     });
     toast('読み込みました');
