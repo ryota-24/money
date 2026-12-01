@@ -113,11 +113,19 @@
   <!-- ホーム -->
   <section class="page on" id="page-home">
     <div class="card hero">
-      <h2>次の次の引落が終わった時点の予測</h2>
-      <div class="big yen" id="heroForecast">—</div>
+      <h2>今、自由に使えるお金</h2>
+      <div class="big yen" id="freeNowVal">—</div>
+      <div class="sub" id="freeNowSub">—</div>
+      <div class="rowline"><span>今の手元（口座＋現金）</span><span class="amt" id="freeLiquid">—</span></div>
+      <div class="rowline"><span>次回カード引落</span><span class="amt" id="freeCard1">—</span></div>
+      <div class="rowline"><span>次の次カード引落</span><span class="amt" id="freeCard2">—</span></div>
+      <div class="rowline"><span>その他の確定した支払い（固定費・奨学金）</span><span class="amt" id="freeOther">—</span></div>
+    </div>
+
+    <div class="card">
+      <h2>収入まで入れた予測（参考）</h2>
+      <div class="mid yen" id="heroForecast">—</div>
       <div class="sub" id="heroForecastSub">—</div>
-      <div class="rowline"><span>次回カード引落</span><span class="amt" id="heroCard1">—</span></div>
-      <div class="rowline"><span>次の次カード引落</span><span class="amt" id="heroCard2">—</span></div>
       <div class="rowline"><span>その間の入金予定</span><span class="amt" id="heroProjIn">—</span></div>
     </div>
 
@@ -490,7 +498,7 @@ function computeForecast() {
     var evNow = evs(cy, cm, t0);
     var outNow = evNow.filter(function(e) { return e.sign < 0; }).reduce(function(s, e) { return s + e.amount; }, 0);
     var inNow = evNow.filter(function(e) { return e.sign > 0; }).reduce(function(s, e) { return s + e.amount; }, 0);
-    return { horizon: null, card1: cardEvs[0] || null, card2: null, projIn: inNow, projOut: outNow, forecast: liquid + inNow - outNow + nisaTot, liquid: liquid, nisaTot: nisaTot, schedule: evNow };
+    return { horizon: null, card1: cardEvs[0] || null, card2: null, projIn: inNow, projOut: outNow, forecast: liquid + inNow - outNow + nisaTot, freeNow: liquid - outNow, otherOut: outNow - (cardEvs[0] ? cardEvs[0].amount : 0), liquid: liquid, nisaTot: nisaTot, schedule: evNow };
   }
   var horizon = cardEvs[1].date;
   var projIn = 0, projOut = 0, schedule = [];
@@ -504,7 +512,7 @@ function computeForecast() {
     if (ym2.year === horizon.getFullYear() && ym2.month === horizon.getMonth()) break;
   }
   schedule.sort(function(a, b) { return (a.date - b.date) || (b.sign - a.sign); });
-  return { horizon: horizon, card1: cardEvs[0], card2: cardEvs[1], projIn: projIn, projOut: projOut, forecast: liquid + projIn - projOut + nisaTot, liquid: liquid, nisaTot: nisaTot, schedule: schedule };
+  return { horizon: horizon, card1: cardEvs[0], card2: cardEvs[1], projIn: projIn, projOut: projOut, forecast: liquid + projIn - projOut + nisaTot, freeNow: liquid - projOut, otherOut: projOut - cardEvs[0].amount - cardEvs[1].amount, liquid: liquid, nisaTot: nisaTot, schedule: schedule };
 }
 </script>
 <script>
@@ -514,6 +522,16 @@ function renderHome() {
   var f = computeForecast();
   var now = new Date();
   $('todayLabel').textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日（' + WD[now.getDay()] + '）';
+  // メイン：今、自由に使えるお金（手元 − 確定した支払い。収入は入れない）
+  $('freeNowVal').textContent = yen(f.freeNow);
+  $('freeNowSub').textContent = f.horizon
+    ? ('今の手元 ' + yen(f.liquid) + ' から、' + (f.horizon.getMonth() + 1) + '月' + f.horizon.getDate() + '日の引落までに払うことが決まっている ' + yen(f.projOut) + ' を引いた額です。これからの収入は入れていません。')
+    : ('今の手元 ' + yen(f.liquid) + ' から、今月の残りの支払い ' + yen(f.projOut) + ' を引いた額です。これからの収入は入れていません。');
+  $('freeLiquid').textContent = yen(f.liquid);
+  $('freeCard1').textContent = f.card1 ? ('−' + yen(f.card1.amount) + '（' + (f.card1.date.getMonth() + 1) + '/' + f.card1.date.getDate() + '）') : '—';
+  $('freeCard2').textContent = f.card2 ? ('−' + yen(f.card2.amount) + '（' + (f.card2.date.getMonth() + 1) + '/' + f.card2.date.getDate() + '）') : '—';
+  $('freeOther').textContent = f.otherOut > 0 ? ('−' + yen(f.otherOut)) : '¥0';
+  // 参考：収入まで入れた予測
   if (f.horizon) {
     $('heroForecast').textContent = yen(f.forecast);
     $('heroForecastSub').textContent = (f.horizon.getMonth() + 1) + '月' + f.horizon.getDate() + '日の引落が終わった時点の予測です（NISA込み）。その間の入金 ' + yen(f.projIn) + ' と支払い ' + yen(f.projOut) + ' を計算に入れています。';
@@ -521,8 +539,6 @@ function renderHome() {
     $('heroForecast').textContent = yen(f.forecast);
     $('heroForecastSub').textContent = 'カード引落の予定がまだ無いため、今月の残りだけで計算しています。';
   }
-  $('heroCard1').textContent = f.card1 ? ((f.card1.date.getMonth() + 1) + '/' + f.card1.date.getDate() + ' ' + yen(f.card1.amount)) : '—';
-  $('heroCard2').textContent = f.card2 ? ((f.card2.date.getMonth() + 1) + '/' + f.card2.date.getDate() + ' ' + yen(f.card2.amount)) : '—';
   $('heroProjIn').textContent = '+' + yen(f.projIn);
   $('nowBank').textContent = yen(S.bank);
   $('nowCash').textContent = yen(S.cash);
