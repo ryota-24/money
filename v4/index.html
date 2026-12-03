@@ -386,6 +386,51 @@ function schBalance() { return S.sch.reduce(function(a, x) { return a + (x.kind 
 function fixedTotal() { return S.fixed.reduce(function(a, x) { return a + num(x.amount); }, 0); }
 function netWorth() { return bankTotal() + nisaTotal() - creditUnpaid() - schBalance(); }
 
+/* ===== 旧v3アプリからのデータ引き継ぎ（初回のみ） ===== */
+function migrateFromV3() {
+  try {
+    if (localStorage.getItem('kakei-v4-migrated')) return;
+    var raw = localStorage.getItem('kakei-v3');
+    if (!raw) return;
+    var o = JSON.parse(raw);
+    var hasData = num(o.bank) > 0 || num(o.wallet) > 0 ||
+      (o.fixed && o.fixed.length) || (o.scholarships && o.scholarships.length) ||
+      (o.nisa && o.nisa.length) || (o.log && o.log.length) ||
+      (o.cardBills && Object.keys(o.cardBills).length);
+    if (!hasData) return;
+    /* 新アプリ側がまだサンプルのままのときだけ置き換える */
+    if (!(bankTotal() === 559000 && nisaTotal() === 625700 && schBalance() === 1414864)) return;
+    var ns = { accounts: [], cards: [], nisa: [], sch: [], fixed: [] };
+    if (num(o.bank) > 0) ns.accounts.push({ id: uid(), name: '口座', balance: num(o.bank) });
+    if (num(o.wallet) > 0) ns.accounts.push({ id: uid(), name: '財布の中', balance: num(o.wallet) });
+    (o.nisa || []).forEach(function(n) { ns.nisa.push({ id: uid(), name: n.n, frame: 'つみたて', principal: num(n.bal), value: num(n.bal) }); });
+    (o.fixed || []).forEach(function(f) { ns.fixed.push({ id: uid(), name: f.n, amount: num(f.a), day: num(f.d) || 27, pay: f.pay === 'card' ? 'card' : 'bank', card: '' }); });
+    (o.scholarships || []).forEach(function(s) {
+      var bal = num(s.monthly) * num(s.remaining);
+      if (bal > 0) ns.sch.push({ id: uid(), name: (s.n || '奨学金') + ' 残高', amount: bal, date: todayStr(), kind: 'in' });
+    });
+    var bills = o.cardBills || {};
+    var billedUsage = {};
+    Object.keys(bills).forEach(function(dm) {
+      var p = dm.split('-').map(Number);
+      var u = new Date(p[0], p[1] - 2, 1);
+      billedUsage[ymOf(u)] = dm;
+      ns.cards.push({ id: uid(), card: 'カード', date: dm + '-01', memo: '引落額（入力済み）', amount: num(bills[dm]), debit: dm, paid: dm < ymOf(new Date()) });
+    });
+    (o.log || []).forEach(function(e) {
+      if (e.m !== 'card') return;
+      var um = (e.date || '').slice(0, 7);
+      if (billedUsage[um] && e.inBill !== false) return;
+      var p = (e.date || todayStr()).split('-').map(Number);
+      var nx = new Date(p[0], p[1] || 1, 1);
+      ns.cards.push({ id: uid(), card: 'カード', date: e.date || todayStr(), memo: e.n || '', amount: num(e.a), debit: ymOf(nx), paid: false });
+    });
+    S = ns;
+    save();
+    localStorage.setItem('kakei-v4-migrated', '1');
+  } catch (e) {}
+}
+
 /* ===== タブ切替 ===== */
 function showTab(name) {
   document.querySelectorAll('.tab').forEach(function(el) { el.classList.toggle('on', el.id === 'tab-' + name); });
@@ -740,6 +785,7 @@ $('btnReset').addEventListener('click', function() {
 /* ===== 起動 ===== */
 function renderAll() { renderHome(); renderBank(); renderCredit(); renderNisa(); renderSch(); renderFixed(); }
 load();
+migrateFromV3();
 $('todayLabel').textContent = todayStr().replace(/-/g, '/');
 $('cardDate').value = todayStr();
 $('cardDebit').value = nextMonthStr();
