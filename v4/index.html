@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>おかね管理</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="https://ryota-24.github.io/money/v3/icon-180.png">
+<meta name="theme-color" content="#ffffff">
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --ink: #1a2333;
+    --muted: #6b7686;
+    --line: #e6eaf0;
+    --blue: #2563eb;
+    --blue-dark: #1d4ed8;
+    --green: #16a34a;
+    --red: #dc2626;
+    --radius: 16px;
+    --shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 4px 14px rgba(16, 24, 40, 0.05);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; }
+  header { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 12px 16px calc(10px + env(safe-area-inset-top) * 0); padding-top: calc(12px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: baseline; }
+  header .logo { font-size: 17px; font-weight: 800; letter-spacing: 0.04em; }
+  header .logo span { color: var(--blue); }
+  header .today { font-size: 12px; color: var(--muted); }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 14px 110px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: 0.08em; margin: 0 0 10px; }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; text-align: right; white-space: nowrap; }
+  /* 純資産ヒーロー */
+  .hero { background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; border: none; }
+  .hero h2 { color: rgba(255,255,255,0.75); }
+  .hero .net { font-size: 38px; font-weight: 800; letter-spacing: 0.01em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .hero .formula { font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 8px; line-height: 1.7; }
+  /* クイックカード */
+  .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .quick button { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; text-align: left; font-family: inherit; cursor: pointer; }
+  .quick button:active { transform: scale(0.98); }
+  .quick .q-label { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: 0.05em; display: flex; justify-content: space-between; }
+  .quick .q-label .arrow { color: var(--blue); font-weight: 800; }
+  .quick .q-amt { font-size: 20px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .quick .q-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .quick .wide { grid-column: 1 / -1; }
+  /* バー */
+  .bar-row { margin: 10px 0; }
+  .bar-row .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+  .bar-row .bar-head .num { font-weight: 700; }
+  .bar { height: 10px; background: #edf1f6; border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--blue); transition: width 0.5s ease; }
+  .bar i.credit { background: #f59e0b; }
+  .bar-total { display: flex; justify-content: space-between; border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 12px; font-weight: 800; }
+  /* 合計バナー */
+  .total-banner { display: flex; justify-content: space-between; align-items: baseline; }
+  .total-banner .t-label { font-size: 13px; color: var(--muted); font-weight: 700; }
+  .total-banner .t-amt { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .total-banner .t-sub { font-size: 12px; color: var(--muted); }
+  /* リスト */
+  .item { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .item:first-of-type { border-top: none; }
+  .item .grow { flex: 1; min-width: 0; }
+  .item .name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .meta { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .item .amt { font-weight: 800; font-size: 15px; }
+  .item.paid { opacity: 0.45; }
+  .item.paid .name, .item.paid .amt { text-decoration: line-through; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .chip { display: inline-block; background: #eef4ff; color: var(--blue-dark); border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 700; margin: 0 6px 6px 0; }
+  .chip .num { font-weight: 800; }
+  /* フォーム */
+  label { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin: 10px 0 4px; }
+  input, select { width: 100%; max-width: 100%; padding: 11px 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfe; color: var(--ink); font-family: inherit; }
+  input:focus, select:focus { outline: 2px solid rgba(37,99,235,0.35); border-color: var(--blue); background: #fff; }
+  input[type="date"], input[type="month"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; min-height: 46px; text-align: left; }
+  input[type="date"]::-webkit-date-and-time-value, input[type="month"]::-webkit-date-and-time-value { text-align: left; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button.primary { width: 100%; padding: 13px; font-size: 15px; font-weight: 800; font-family: inherit; border: none; border-radius: 12px; background: var(--blue); color: #fff; margin-top: 14px; cursor: pointer; }
+  button.primary:active { background: var(--blue-dark); }
+  button.ghost { width: 100%; padding: 11px; font-size: 14px; font-weight: 700; font-family: inherit; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); margin-top: 10px; cursor: pointer; }
+  button.small { width: auto; padding: 5px 11px; font-size: 12px; font-weight: 700; font-family: inherit; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--muted); margin: 0; cursor: pointer; white-space: nowrap; }
+  button.small.blue { color: var(--blue-dark); border-color: #c7dbff; background: #eef4ff; }
+  button.small.danger { color: var(--red); }
+  .btn-col { display: flex; flex-direction: column; gap: 5px; }
+  .seg { display: flex; gap: 8px; }
+  .seg button { flex: 1; padding: 10px; font-size: 14px; font-weight: 700; font-family: inherit; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--muted); cursor: pointer; margin: 0; }
+  .seg button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .seg button.on.green { background: var(--green); border-color: var(--green); }
+  .seg button.on.red { background: var(--red); border-color: var(--red); }
+  .empty { font-size: 13px; color: var(--muted); padding: 10px 0 2px; }
+  /* 下部ナビ */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(255,255,255,0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav .inner { max-width: 640px; margin: 0 auto; display: flex; }
+  nav button { flex: 1; border: none; background: none; font-family: inherit; padding: 8px 0 7px; font-size: 10px; font-weight: 700; color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav button svg { width: 22px; height: 22px; }
+  nav button.on { color: var(--blue); }
+  .tab { display: none; }
+  .tab.on { display: block; animation: tabin 0.22s ease-out; }
+  @keyframes tabin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">おかね<span>管理</span></div>
+  <div class="today" id="todayLabel"></div>
+</header>
+<main>
+  <!-- ===== ホーム ===== -->
+  <section id="tab-home" class="tab on">
+    <div class="card hero">
+      <h2>純資産</h2>
+      <div class="net" id="hNet">—</div>
+      <div class="formula" id="hFormula">—</div>
+    </div>
+    <div class="quick">
+      <button data-goto="bank"><div class="q-label">口座預金 <span class="arrow">›</span></div><div class="q-amt" id="qBank">—</div><div class="q-sub" id="qBankSub"></div></button>
+      <button data-goto="credit"><div class="q-label">クレジット未払い <span class="arrow">›</span></div><div class="q-amt" id="qCredit">—</div><div class="q-sub" id="qCreditSub"></div></button>
+      <button data-goto="nisa"><div class="q-label">NISA評価額 <span class="arrow">›</span></div><div class="q-amt" id="qNisa">—</div><div class="q-sub" id="qNisaSub"></div></button>
+      <button data-goto="sch"><div class="q-label">奨学金 残高 <span class="arrow">›</span></div><div class="q-amt" id="qSch">—</div><div class="q-sub" id="qSchSub"></div></button>
+      <button data-goto="fixed" class="wide"><div class="q-label">固定費（月額） <span class="arrow">›</span></div><div class="q-amt" id="qFixed">—</div><div class="q-sub" id="qFixedSub"></div></button>
+    </div>
+    <div class="card">
+      <h2>今月の支出バランス</h2>
+      <div class="bar-row">
+        <div class="bar-head"><span>固定費</span><span class="num" id="bFixedAmt">—</span></div>
+        <div class="bar"><i id="bFixedBar" style="width:0%"></i></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-head"><span>クレジット利用（今月）</span><span class="num" id="bCreditAmt">—</span></div>
+        <div class="bar"><i id="bCreditBar" class="credit" style="width:0%"></i></div>
+      </div>
+      <div class="bar-total"><span>合計</span><span class="num" id="bTotalAmt">—</span></div>
+    </div>
+    <div class="card">
+      <h2>データ管理</h2>
+      <button class="ghost" id="btnExport">JSONを書き出す（バックアップ）</button>
+      <button class="ghost" id="btnImport">JSONから復元する</button>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+      <button class="ghost" id="btnReset">サンプルデータに戻す</button>
+      <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
+    </div>
+  </section>
+
+  <!-- ===== 口座預金 ===== -->
+  <section id="tab-bank" class="tab">
+    <div class="card">
+      <div class="total-banner">
+        <div><div class="t-label">口座預金 合計</div><div class="t-sub" id="bankCount"></div></div>
+        <div class="t-amt num" id="bankTotal">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 id="bankFormTitle">口座を追加</h2>
+      <label>口座名</label>
+      <input type="text" id="bankName" placeholder="例：メインバンク">
+      <label>残高（円）</label>
+      <input type="number" id="bankBalance" inputmode="numeric" placeholder="0">
+      <button class="primary" id="bankSave">追加する</button>
+      <button class="ghost" id="bankCancel" style="display:none">編集をやめる</button>
+    </div>
+    <div class="card">
+      <h2>口座一覧</h2>
+      <div id="bankList"></div>
+    </div>
+  </section>
+
+  <!-- ===== クレジット ===== -->
+  <section id="tab-credit" class="tab">
+    <div class="card">
+      <div class="total-banner">
+        <div><div class="t-label">未払い合計</div><div class="t-sub" id="creditCount"></div></div>
+        <div class="t-amt num" id="creditTotal">—</div>
+      </div>
+      <div id="creditChips" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2 id="cardFormTitle">利用明細を追加</h2>
+      <label>カード名</label>
+      <input type="text" id="cardName" list="cardNameList" placeholder="例：メインカード">
+      <datalist id="cardNameList"></datalist>
+      <div class="form-row">
+        <div><label>利用日</label><input type="date" id="cardDate"></div>
+        <div><label>金額（円）</label><input type="number" id="cardAmount" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <label>用途（メモ）</label>
+      <input type="text" id="cardMemo" placeholder="例：スーパー">
+      <label>引き落とし月</label>
+      <input type="month" id="cardDebit">
+      <button class="primary" id="cardSave">追加する</button>
+      <button class="ghost" id="cardCancel" style="display:none">編集をやめる</button>
+    </div>
+    <div class="card">
+      <h2>未払いの明細</h2>
+      <div id="cardList"></div>
+    </div>
+    <div class="card">
+      <h2>支払い済み</h2>
+      <div id="cardPaidList"></div>
+    </div>
+  </section>
+
+  <!-- ===== NISA ===== -->
+  <section id="tab-nisa" class="tab">
+    <div class="card">
+      <div class="total-banner">
+        <div><div class="t-label">NISA 評価額合計</div><div class="t-sub" id="nisaReturn"></div></div>
+        <div class="t-amt num" id="nisaTotal">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 id="nisaFormTitle">銘柄を追加</h2>
+      <label>銘柄名</label>
+      <input type="text" id="nisaName" placeholder="例：全世界株式インデックス">
+      <label>投資枠</label>
+      <div class="seg" id="nisaFrameSeg">
+        <button type="button" data-frame="つみたて" class="on">つみたて投資枠</button>
+        <button type="button" data-frame="成長">成長投資枠</button>
+      </div>
+      <div class="form-row">
+        <div><label>投資元本（円）</label><input type="number" id="nisaPrincipal" inputmode="numeric" placeholder="0"></div>
+        <div><label>現在の評価額（円）</label><input type="number" id="nisaValue" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <button class="primary" id="nisaSave">追加する</button>
+      <button class="ghost" id="nisaCancel" style="display:none">編集をやめる</button>
+    </div>
+    <div class="card">
+      <h2>保有銘柄</h2>
+      <div id="nisaList"></div>
+    </div>
+  </section>
+
+  <!-- ===== 奨学金 ===== -->
+  <section id="tab-sch" class="tab">
+    <div class="card">
+      <div class="total-banner">
+        <div><div class="t-label">現在の残高</div><div class="t-sub" id="schTotals"></div></div>
+        <div class="t-amt num" id="schBalance">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>記録を追加</h2>
+      <label>項目名</label>
+      <input type="text" id="schName" placeholder="例：奨学金 返済">
+      <div class="form-row">
+        <div><label>金額（円）</label><input type="number" id="schAmount" inputmode="numeric" placeholder="0"></div>
+        <div><label>日付</label><input type="date" id="schDate"></div>
+      </div>
+      <label>区分</label>
+      <div class="seg" id="schKindSeg">
+        <button type="button" data-kind="in" class="on green">借入・積立（＋）</button>
+        <button type="button" data-kind="out">返済・支出（−）</button>
+      </div>
+      <button class="primary" id="schSave">追加する</button>
+    </div>
+    <div class="card">
+      <h2>履歴</h2>
+      <div id="schList"></div>
+    </div>
+  </section>
+
+  <!-- ===== 固定費 ===== -->
+  <section id="tab-fixed" class="tab">
+    <div class="card">
+      <div class="total-banner">
+        <div><div class="t-label">固定費 合計（月額）</div><div class="t-sub" id="fixedAnnual"></div></div>
+        <div class="t-amt num" id="fixedTotal">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 id="fixedFormTitle">固定費を追加</h2>
+      <label>項目名</label>
+      <input type="text" id="fixedName" placeholder="例：家賃">
+      <div class="form-row">
+        <div><label>金額（円）</label><input type="number" id="fixedAmount" inputmode="numeric" placeholder="0"></div>
+        <div><label>引き落とし日（毎月）</label><input type="number" id="fixedDay" inputmode="numeric" min="1" max="31" placeholder="27"></div>
+      </div>
+      <label>支払い方法</label>
+      <div class="seg" id="fixedPaySeg">
+        <button type="button" data-pay="bank" class="on">口座</button>
+        <button type="button" data-pay="card">カード</button>
+      </div>
+      <div id="fixedCardWrap" style="display:none">
+        <label>カード名</label>
+        <input type="text" id="fixedCard" list="cardNameList" placeholder="例：メインカード">
+      </div>
+      <button class="primary" id="fixedSave">追加する</button>
+      <button class="ghost" id="fixedCancel" style="display:none">編集をやめる</button>
+    </div>
+    <div class="card">
+      <h2>固定費一覧</h2>
+      <div id="fixedList"></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <div class="inner">
+    <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>ホーム</button>
+    <button data-tab="bank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20.5h18"/></svg>口座預金</button>
+    <button data-tab="credit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>クレジット</button>
+    <button data-tab="nisa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M4 16.5 9 11l3.5 3L19 6.5"/><path d="M14.5 6.5H19V11"/></svg>NISA</button>
+    <button data-tab="sch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.5 8.5 12 13l9.5-4.5z"/><path d="M6 10.8V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.2"/></svg>奨学金</button>
+    <button data-tab="fixed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>固定費</button>
+  </div>
+</nav>
+
+<script>
+'use strict';
+var KEY = 'kakei-v4';
+var $ = function(id) { return document.getElementById(id); };
+function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+function yen(v) { return '¥' + Math.round(num(v)).toLocaleString('ja-JP'); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function ymOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+function todayStr() { var d = new Date(); return ymOf(d) + '-' + pad(d.getDate()); }
+function nextMonthStr() { var d = new Date(); d.setMonth(d.getMonth() + 1); return ymOf(d); }
+function ymLabel(ym) { if (!ym) return ''; var p = ym.split('-'); return Number(p[0]) + '年' + Number(p[1]) + '月'; }
+function dateLabel(ds) { if (!ds) return ''; var p = ds.split('-'); return Number(p[1]) + '/' + Number(p[2]); }
+
+/* ===== サンプルデータ ===== */
+function sampleData() {
+  var now = new Date();
+  var thisM = ymOf(now);
+  var d1 = thisM + '-02', d2 = thisM + '-' + pad(Math.min(15, now.getDate()));
+  var prev = new Date(); prev.setMonth(prev.getMonth() - 1);
+  var prevM = ymOf(prev);
+  return {
+    accounts: [
+      { id: uid(), name: 'メインバンク', balance: 385000 },
+      { id: uid(), name: '貯蓄用口座', balance: 120000 },
+      { id: uid(), name: 'ネット銀行', balance: 54000 }
+    ],
+    cards: [
+      { id: uid(), card: 'メインカード', date: d1, memo: 'スーパー', amount: 12480, debit: nextMonthStr(), paid: false },
+      { id: uid(), card: 'メインカード', date: d2, memo: 'ガソリン', amount: 6800, debit: nextMonthStr(), paid: false },
+      { id: uid(), card: 'サブカード', date: prevM + '-18', memo: 'ネット通販', amount: 15980, debit: thisM, paid: false },
+      { id: uid(), card: 'サブカード', date: prevM + '-05', memo: '書籍', amount: 3300, debit: prevM, paid: true }
+    ],
+    nisa: [
+      { id: uid(), name: '全世界株式インデックス', frame: 'つみたて', principal: 300000, value: 315000 },
+      { id: uid(), name: 'S&P500インデックス', frame: '成長', principal: 200000, value: 218400 },
+      { id: uid(), name: 'NASDAQ100インデックス', frame: '成長', principal: 100000, value: 92300 }
+    ],
+    sch: [
+      { id: uid(), name: '奨学金 借入', amount: 1440000, date: '2023-04-01', kind: 'in' },
+      { id: uid(), name: '奨学金 返済', amount: 12568, date: prevM + '-27', kind: 'out' },
+      { id: uid(), name: '奨学金 返済', amount: 12568, date: thisM + '-27', kind: 'out' }
+    ],
+    fixed: [
+      { id: uid(), name: '家賃', amount: 68000, day: 27, pay: 'bank', card: '' },
+      { id: uid(), name: '電気', amount: 6500, day: 15, pay: 'bank', card: '' },
+      { id: uid(), name: 'ガス', amount: 4200, day: 15, pay: 'bank', card: '' },
+      { id: uid(), name: '水道', amount: 3800, day: 15, pay: 'bank', card: '' },
+      { id: uid(), name: '通信費', amount: 4980, day: 27, pay: 'card', card: 'メインカード' },
+      { id: uid(), name: 'サブスク', amount: 1480, day: 10, pay: 'card', card: 'サブカード' },
+      { id: uid(), name: 'ジム', amount: 7700, day: 27, pay: 'bank', card: '' }
+    ]
+  };
+}
+
+/* ===== 状態 ===== */
+var S;
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) { S = JSON.parse(raw); return; }
+  } catch (e) {}
+  S = sampleData();
+  save();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ===== 集計 ===== */
+function bankTotal() { return S.accounts.reduce(function(a, x) { return a + num(x.balance); }, 0); }
+function creditUnpaid() { return S.cards.filter(function(x) { return !x.paid; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
+function creditThisMonth() { var t = ymOf(new Date()); return S.cards.filter(function(x) { return (x.date || '').slice(0, 7) === t; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
+function nisaTotal() { return S.nisa.reduce(function(a, x) { return a + num(x.value); }, 0); }
+function nisaPrincipal() { return S.nisa.reduce(function(a, x) { return a + num(x.principal); }, 0); }
+function schBalance() { return S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0); }
+function fixedTotal() { return S.fixed.reduce(function(a, x) { return a + num(x.amount); }, 0); }
+function netWorth() { return bankTotal() + nisaTotal() - creditUnpaid() - schBalance(); }
+
+/* ===== タブ切替 ===== */
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(function(el) { el.classList.toggle('on', el.id === 'tab-' + name); });
+  document.querySelectorAll('nav button').forEach(function(b) { b.classList.toggle('on', b.dataset.tab === name); });
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach(function(b) { b.addEventListener('click', function() { showTab(b.dataset.tab); }); });
+document.querySelectorAll('[data-goto]').forEach(function(b) { b.addEventListener('click', function() { showTab(b.dataset.goto); }); });
+
+/* ===== ホーム ===== */
+function renderHome() {
+  $('hNet').textContent = yen(netWorth());
+  $('hFormula').textContent = '口座 ' + yen(bankTotal()) + ' ＋ NISA ' + yen(nisaTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 奨学金 ' + yen(schBalance());
+  $('qBank').textContent = yen(bankTotal());
+  $('qBankSub').textContent = S.accounts.length + '口座';
+  $('qCredit').textContent = yen(creditUnpaid());
+  var unpaidCount = S.cards.filter(function(x) { return !x.paid; }).length;
+  $('qCreditSub').textContent = '未払い ' + unpaidCount + '件';
+  $('qNisa').textContent = yen(nisaTotal());
+  var pl = nisaTotal() - nisaPrincipal();
+  $('qNisaSub').textContent = '損益 ' + (pl >= 0 ? '+' : '−') + yen(Math.abs(pl));
+  $('qSch').textContent = yen(schBalance());
+  $('qSchSub').textContent = '返済・支出の記録 ' + S.sch.filter(function(x) { return x.kind === 'out'; }).length + '件';
+  $('qFixed').textContent = yen(fixedTotal());
+  $('qFixedSub').textContent = S.fixed.length + '件 ／ 年間 ' + yen(fixedTotal() * 12);
+  var f = fixedTotal(), c = creditThisMonth(), mx = Math.max(f, c, 1);
+  $('bFixedAmt').textContent = yen(f);
+  $('bCreditAmt').textContent = yen(c);
+  $('bFixedBar').style.width = Math.round(f / mx * 100) + '%';
+  $('bCreditBar').style.width = Math.round(c / mx * 100) + '%';
+  $('bTotalAmt').textContent = yen(f + c);
+}
+
+/* ===== 口座預金 ===== */
+var editBankId = null;
+function renderBank() {
+  $('bankTotal').textContent = yen(bankTotal());
+  $('bankCount').textContent = S.accounts.length + '口座';
+  var list = $('bankList'); list.innerHTML = '';
+  if (!S.accounts.length) list.innerHTML = '<div class="empty">口座はまだありません。</div>';
+  S.accounts.forEach(function(x) {
+    var row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div></div><div class="amt num">' + yen(x.balance) + '</div>';
+    var bc = document.createElement('div'); bc.className = 'btn-col';
+    var be = document.createElement('button'); be.className = 'small blue'; be.textContent = '編集';
+    be.addEventListener('click', function() {
+      editBankId = x.id;
+      $('bankName').value = x.name; $('bankBalance').value = x.balance;
+      $('bankFormTitle').textContent = '口座を編集'; $('bankSave').textContent = '更新する'; $('bankCancel').style.display = '';
+      window.scrollTo(0, 0);
+    });
+    var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
+    bd.addEventListener('click', function() {
+      if (!confirm('「' + x.name + '」を削除しますか？')) return;
+      S.accounts = S.accounts.filter(function(y) { return y.id !== x.id; });
+      if (editBankId === x.id) resetBankForm();
+      save(); renderAll();
+    });
+    bc.appendChild(be); bc.appendChild(bd); row.appendChild(bc);
+    list.appendChild(row);
+  });
+}
+function resetBankForm() {
+  editBankId = null;
+  $('bankName').value = ''; $('bankBalance').value = '';
+  $('bankFormTitle').textContent = '口座を追加'; $('bankSave').textContent = '追加する'; $('bankCancel').style.display = 'none';
+}
+$('bankSave').addEventListener('click', function() {
+  var name = $('bankName').value.trim(), bal = num($('bankBalance').value);
+  if (!name) { alert('口座名を入力してください'); return; }
+  if (editBankId) {
+    S.accounts.forEach(function(x) { if (x.id === editBankId) { x.name = name; x.balance = bal; } });
+  } else {
+    S.accounts.push({ id: uid(), name: name, balance: bal });
+  }
+  resetBankForm(); save(); renderAll();
+});
+$('bankCancel').addEventListener('click', resetBankForm);
+
+/* ===== クレジット ===== */
+var editCardId = null;
+function cardNameOptions() {
+  var names = {};
+  S.cards.forEach(function(x) { names[x.card] = 1; });
+  S.fixed.forEach(function(x) { if (x.card) names[x.card] = 1; });
+  $('cardNameList').innerHTML = Object.keys(names).map(function(n) { return '<option value="' + esc(n) + '">'; }).join('');
+}
+function renderCredit() {
+  $('creditTotal').textContent = yen(creditUnpaid());
+  var unpaid = S.cards.filter(function(x) { return !x.paid; });
+  $('creditCount').textContent = '未払い ' + unpaid.length + '件';
+  var byCard = {};
+  unpaid.forEach(function(x) { byCard[x.card] = (byCard[x.card] || 0) + num(x.amount); });
+  $('creditChips').innerHTML = Object.keys(byCard).map(function(n) {
+    return '<span class="chip">' + esc(n) + ' <span class="num">' + yen(byCard[n]) + '</span></span>';
+  }).join('');
+  cardNameOptions();
+  function cardRow(x, paidSection) {
+    var row = document.createElement('div'); row.className = 'item' + (x.paid ? ' paid' : '');
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.memo || '（メモなし）') + '</div><div class="meta">' +
+      esc(x.card) + ' ／ ' + dateLabel(x.date) + ' 利用 ／ ' + ymLabel(x.debit) + '引き落とし</div></div><div class="amt num">' + yen(x.amount) + '</div>';
+    var bc = document.createElement('div'); bc.className = 'btn-col';
+    var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = x.paid ? '戻す' : '支払済';
+    bt.addEventListener('click', function() { x.paid = !x.paid; save(); renderAll(); });
+    bc.appendChild(bt);
+    if (!paidSection) {
+      var be = document.createElement('button'); be.className = 'small'; be.textContent = '編集';
+      be.addEventListener('click', function() {
+        editCardId = x.id;
+        $('cardName').value = x.card; $('cardDate').value = x.date; $('cardMemo').value = x.memo;
+        $('cardAmount').value = x.amount; $('cardDebit').value = x.debit;
+        $('cardFormTitle').textContent = '明細を編集'; $('cardSave').textContent = '更新する'; $('cardCancel').style.display = '';
+        window.scrollTo(0, 0);
+      });
+      bc.appendChild(be);
+    }
+    var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
+    bd.addEventListener('click', function() {
+      if (!confirm('この明細を削除しますか？')) return;
+      S.cards = S.cards.filter(function(y) { return y.id !== x.id; });
+      if (editCardId === x.id) resetCardForm();
+      save(); renderAll();
+    });
+    bc.appendChild(bd);
+    row.appendChild(bc);
+    return row;
+  }
+  var list = $('cardList'); list.innerHTML = '';
+  var sorted = unpaid.slice().sort(function(a, b) { return (a.debit + a.date) < (b.debit + b.date) ? -1 : 1; });
+  if (!sorted.length) list.innerHTML = '<div class="empty">未払いの明細はありません。</div>';
+  sorted.forEach(function(x) { list.appendChild(cardRow(x, false)); });
+  var pl = $('cardPaidList'); pl.innerHTML = '';
+  var paid = S.cards.filter(function(x) { return x.paid; });
+  if (!paid.length) pl.innerHTML = '<div class="empty">支払い済みの明細はありません。</div>';
+  paid.forEach(function(x) { pl.appendChild(cardRow(x, true)); });
+}
+function resetCardForm() {
+  editCardId = null;
+  $('cardName').value = ''; $('cardMemo').value = ''; $('cardAmount').value = '';
+  $('cardDate').value = todayStr(); $('cardDebit').value = nextMonthStr();
+  $('cardFormTitle').textContent = '利用明細を追加'; $('cardSave').textContent = '追加する'; $('cardCancel').style.display = 'none';
+}
+$('cardSave').addEventListener('click', function() {
+  var card = $('cardName').value.trim(), amount = num($('cardAmount').value);
+  if (!card) { alert('カード名を入力してください'); return; }
+  if (amount <= 0) { alert('金額を入力してください'); return; }
+  var rec = { card: card, date: $('cardDate').value || todayStr(), memo: $('cardMemo').value.trim(), amount: amount, debit: $('cardDebit').value || nextMonthStr() };
+  if (editCardId) {
+    S.cards.forEach(function(x) { if (x.id === editCardId) { Object.assign(x, rec); } });
+  } else {
+    rec.id = uid(); rec.paid = false; S.cards.push(rec);
+  }
+  resetCardForm(); save(); renderAll();
+});
+$('cardCancel').addEventListener('click', resetCardForm);
+
+/* ===== NISA ===== */
+var editNisaId = null, nisaFrame = 'つみたて';
+document.querySelectorAll('#nisaFrameSeg button').forEach(function(b) {
+  b.addEventListener('click', function() {
+    nisaFrame = b.dataset.frame;
+    document.querySelectorAll('#nisaFrameSeg button').forEach(function(y) { y.classList.toggle('on', y === b); });
+  });
+});
+function renderNisa() {
+  var tot = nisaTotal(), pri = nisaPrincipal(), pl = tot - pri;
+  $('nisaTotal').textContent = yen(tot);
+  var pct = pri > 0 ? (pl / pri * 100) : 0;
+  $('nisaReturn').innerHTML = '元本 ' + yen(pri) + ' ／ 損益 <span class="' + (pl >= 0 ? 'pos' : 'neg') + '">' + yen(pl) + '（' + (pl >= 0 ? '+' : '') + pct.toFixed(1) + '%）</span>';
+  var list = $('nisaList'); list.innerHTML = '';
+  if (!S.nisa.length) list.innerHTML = '<div class="empty">銘柄はまだありません。</div>';
+  S.nisa.forEach(function(x) {
+    var d = num(x.value) - num(x.principal);
+    var p = num(x.principal) > 0 ? (d / num(x.principal) * 100) : 0;
+    var row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">' + esc(x.frame) + '投資枠 ／ 元本 ' + yen(x.principal) +
+      ' ／ 損益 <span class="' + (d >= 0 ? 'pos' : 'neg') + '">' + yen(d) + '（' + (d >= 0 ? '+' : '') + p.toFixed(1) + '%）</span></div></div><div class="amt num">' + yen(x.value) + '</div>';
+    var bc = document.createElement('div'); bc.className = 'btn-col';
+    var be = document.createElement('button'); be.className = 'small blue'; be.textContent = '編集';
+    be.addEventListener('click', function() {
+      editNisaId = x.id;
+      $('nisaName').value = x.name; $('nisaPrincipal').value = x.principal; $('nisaValue').value = x.value;
+      nisaFrame = x.frame || 'つみたて';
+      document.querySelectorAll('#nisaFrameSeg button').forEach(function(y) { y.classList.toggle('on', y.dataset.frame === nisaFrame); });
+      $('nisaFormTitle').textContent = '銘柄を編集'; $('nisaSave').textContent = '更新する'; $('nisaCancel').style.display = '';
+      window.scrollTo(0, 0);
+    });
+    var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
+    bd.addEventListener('click', function() {
+      if (!confirm('「' + x.name + '」を削除しますか？')) return;
+      S.nisa = S.nisa.filter(function(y) { return y.id !== x.id; });
+      if (editNisaId === x.id) resetNisaForm();
+      save(); renderAll();
+    });
+    bc.appendChild(be); bc.appendChild(bd); row.appendChild(bc);
+    list.appendChild(row);
+  });
+}
+function resetNisaForm() {
+  editNisaId = null;
+  $('nisaName').value = ''; $('nisaPrincipal').value = ''; $('nisaValue').value = '';
+  $('nisaFormTitle').textContent = '銘柄を追加'; $('nisaSave').textContent = '追加する'; $('nisaCancel').style.display = 'none';
+}
+$('nisaSave').addEventListener('click', function() {
+  var name = $('nisaName').value.trim();
+  if (!name) { alert('銘柄名を入力してください'); return; }
+  var rec = { name: name, frame: nisaFrame, principal: num($('nisaPrincipal').value), value: num($('nisaValue').value) };
+  if (editNisaId) {
+    S.nisa.forEach(function(x) { if (x.id === editNisaId) { Object.assign(x, rec); } });
+  } else {
+    rec.id = uid(); S.nisa.push(rec);
+  }
+  resetNisaForm(); save(); renderAll();
+});
+$('nisaCancel').addEventListener('click', resetNisaForm);
+
+/* ===== 奨学金 ===== */
+var schKind = 'in';
+document.querySelectorAll('#schKindSeg button').forEach(function(b) {
+  b.addEventListener('click', function() {
+    schKind = b.dataset.kind;
+    document.querySelectorAll('#schKindSeg button').forEach(function(y) {
+      y.classList.toggle('on', y === b);
+      y.classList.toggle('green', y === b && schKind === 'in');
+      y.classList.toggle('red', y === b && schKind === 'out');
+    });
+  });
+});
+function renderSch() {
+  $('schBalance').textContent = yen(schBalance());
+  var tin = S.sch.filter(function(x) { return x.kind === 'in'; }).reduce(function(a, x) { return a + num(x.amount); }, 0);
+  var tout = S.sch.filter(function(x) { return x.kind === 'out'; }).reduce(function(a, x) { return a + num(x.amount); }, 0);
+  $('schTotals').textContent = '累計（＋）' + yen(tin) + ' ／ 累計（−）' + yen(tout);
+  var list = $('schList'); list.innerHTML = '';
+  if (!S.sch.length) list.innerHTML = '<div class="empty">記録はまだありません。</div>';
+  S.sch.slice().sort(function(a, b) { return a.date < b.date ? 1 : -1; }).forEach(function(x) {
+    var row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">' + esc(x.date) + ' ／ ' + (x.kind === 'in' ? '借入・積立' : '返済・支出') + '</div></div>' +
+      '<div class="amt num ' + (x.kind === 'in' ? 'pos' : 'neg') + '">' + (x.kind === 'in' ? '+' : '−') + yen(x.amount) + '</div>';
+    var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
+    bd.addEventListener('click', function() {
+      if (!confirm('この記録を削除しますか？')) return;
+      S.sch = S.sch.filter(function(y) { return y.id !== x.id; });
+      save(); renderAll();
+    });
+    row.appendChild(bd);
+    list.appendChild(row);
+  });
+}
+$('schSave').addEventListener('click', function() {
+  var name = $('schName').value.trim(), amount = num($('schAmount').value);
+  if (!name) { alert('項目名を入力してください'); return; }
+  if (amount <= 0) { alert('金額を入力してください'); return; }
+  S.sch.push({ id: uid(), name: name, amount: amount, date: $('schDate').value || todayStr(), kind: schKind });
+  $('schName').value = ''; $('schAmount').value = '';
+  save(); renderAll();
+});
+
+/* ===== 固定費 ===== */
+var editFixedId = null, fixedPay = 'bank';
+document.querySelectorAll('#fixedPaySeg button').forEach(function(b) {
+  b.addEventListener('click', function() {
+    fixedPay = b.dataset.pay;
+    document.querySelectorAll('#fixedPaySeg button').forEach(function(y) { y.classList.toggle('on', y === b); });
+    $('fixedCardWrap').style.display = fixedPay === 'card' ? '' : 'none';
+  });
+});
+function renderFixed() {
+  $('fixedTotal').textContent = yen(fixedTotal());
+  $('fixedAnnual').textContent = '年間換算 ' + yen(fixedTotal() * 12);
+  var list = $('fixedList'); list.innerHTML = '';
+  if (!S.fixed.length) list.innerHTML = '<div class="empty">固定費はまだありません。</div>';
+  S.fixed.slice().sort(function(a, b) { return num(a.day) - num(b.day); }).forEach(function(x) {
+    var row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">毎月' + num(x.day) + '日 ／ ' +
+      (x.pay === 'card' ? 'カード（' + esc(x.card || '') + '）' : '口座引き落とし') + '</div></div><div class="amt num">' + yen(x.amount) + '</div>';
+    var bc = document.createElement('div'); bc.className = 'btn-col';
+    var be = document.createElement('button'); be.className = 'small blue'; be.textContent = '編集';
+    be.addEventListener('click', function() {
+      editFixedId = x.id;
+      $('fixedName').value = x.name; $('fixedAmount').value = x.amount; $('fixedDay').value = x.day;
+      fixedPay = x.pay || 'bank';
+      document.querySelectorAll('#fixedPaySeg button').forEach(function(y) { y.classList.toggle('on', y.dataset.pay === fixedPay); });
+      $('fixedCardWrap').style.display = fixedPay === 'card' ? '' : 'none';
+      $('fixedCard').value = x.card || '';
+      $('fixedFormTitle').textContent = '固定費を編集'; $('fixedSave').textContent = '更新する'; $('fixedCancel').style.display = '';
+      window.scrollTo(0, 0);
+    });
+    var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
+    bd.addEventListener('click', function() {
+      if (!confirm('「' + x.name + '」を削除しますか？')) return;
+      S.fixed = S.fixed.filter(function(y) { return y.id !== x.id; });
+      if (editFixedId === x.id) resetFixedForm();
+      save(); renderAll();
+    });
+    bc.appendChild(be); bc.appendChild(bd); row.appendChild(bc);
+    list.appendChild(row);
+  });
+}
+function resetFixedForm() {
+  editFixedId = null;
+  $('fixedName').value = ''; $('fixedAmount').value = ''; $('fixedDay').value = ''; $('fixedCard').value = '';
+  $('fixedFormTitle').textContent = '固定費を追加'; $('fixedSave').textContent = '追加する'; $('fixedCancel').style.display = 'none';
+}
+$('fixedSave').addEventListener('click', function() {
+  var name = $('fixedName').value.trim(), amount = num($('fixedAmount').value), day = num($('fixedDay').value);
+  if (!name) { alert('項目名を入力してください'); return; }
+  if (amount <= 0) { alert('金額を入力してください'); return; }
+  if (day < 1 || day > 31) { alert('引き落とし日は1〜31で入力してください'); return; }
+  var rec = { name: name, amount: amount, day: day, pay: fixedPay, card: fixedPay === 'card' ? $('fixedCard').value.trim() : '' };
+  if (editFixedId) {
+    S.fixed.forEach(function(x) { if (x.id === editFixedId) { Object.assign(x, rec); } });
+  } else {
+    rec.id = uid(); S.fixed.push(rec);
+  }
+  resetFixedForm(); save(); renderAll();
+});
+$('fixedCancel').addEventListener('click', resetFixedForm);
+
+/* ===== データ管理 ===== */
+$('btnExport').addEventListener('click', function() {
+  var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'okane-backup-' + todayStr() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function() { URL.revokeObjectURL(a.href); }, 2000);
+});
+$('btnImport').addEventListener('click', function() { $('importFile').click(); });
+$('importFile').addEventListener('change', function() {
+  var f = this.files && this.files[0];
+  this.value = '';
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function() {
+    try {
+      var d = JSON.parse(reader.result);
+      if (!d || !Array.isArray(d.accounts) || !Array.isArray(d.cards) || !Array.isArray(d.nisa) || !Array.isArray(d.sch) || !Array.isArray(d.fixed)) throw new Error('形式が違います');
+      if (!confirm('現在のデータを読み込んだ内容で置き換えますか？')) return;
+      S = d; save(); resetBankForm(); resetCardForm(); resetNisaForm(); resetFixedForm(); renderAll();
+      alert('復元しました');
+    } catch (e) { alert('読み込めませんでした：' + e.message); }
+  };
+  reader.readAsText(f);
+});
+$('btnReset').addEventListener('click', function() {
+  if (!confirm('サンプルデータに戻しますか？現在のデータは消えます。')) return;
+  S = sampleData(); save();
+  resetBankForm(); resetCardForm(); resetNisaForm(); resetFixedForm(); renderAll();
+});
+
+/* ===== 起動 ===== */
+function renderAll() { renderHome(); renderBank(); renderCredit(); renderNisa(); renderSch(); renderFixed(); }
+load();
+$('todayLabel').textContent = todayStr().replace(/-/g, '/');
+$('cardDate').value = todayStr();
+$('cardDebit').value = nextMonthStr();
+$('schDate').value = todayStr();
+renderAll();
+
+if ('serviceWorker' in navigator) {
+  var hadController = !!navigator.serviceWorker.controller;
+  var reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function() {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('sw.js').then(function(reg) {
+      reg.update();
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') reg.update();
+      });
+    }).catch(function() {});
+  });
+}
+</script>
+</body>
+</html>
