@@ -70,6 +70,9 @@
   .item .name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item .meta { font-size: 12px; color: var(--muted); margin-top: 1px; }
   .item .amt { font-weight: 800; font-size: 15px; }
+  .item.covered { opacity: 0.55; }
+  .item.covered .amt { color: var(--muted); }
+  .badge { display: inline-block; background: #fef3c7; color: #92400e; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 700; margin-left: 6px; vertical-align: 1px; }
   .item.paid { opacity: 0.45; }
   .item.paid .name, .item.paid .amt { text-decoration: line-through; }
   .pos { color: var(--green); }
@@ -198,6 +201,18 @@
       <input type="month" id="cardDebit">
       <button class="primary" id="cardSave">追加する</button>
       <button class="ghost" id="cardCancel" style="display:none">編集をやめる</button>
+    </div>
+    <div class="card">
+      <h2>確定した請求額を入れる</h2>
+      <p class="note">カード会社から確定した請求額が分かっている月は、ここに合計額を入れてください。そのカード・その引き落とし月の明細は「確定額に含まれる」扱いになり、二重に数えません。</p>
+      <label>カード名</label>
+      <input type="text" id="billCard" list="cardNameList" placeholder="例：メインカード">
+      <div class="form-row">
+        <div><label>引き落とし月</label><input type="month" id="billDebit"></div>
+        <div><label>確定額（円）</label><input type="number" id="billAmount" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <button class="primary" id="billSave">確定額を追加する</button>
+      <div id="billList" style="margin-top:8px"></div>
     </div>
     <div class="card">
       <h2>未払いの明細</h2>
@@ -342,6 +357,7 @@ function sampleData() {
       { id: uid(), name: '貯蓄用口座', balance: 120000 },
       { id: uid(), name: 'ネット銀行', balance: 54000 }
     ],
+    bills: [],
     cards: [
       { id: uid(), card: 'メインカード', date: d1, memo: 'スーパー', amount: 12480, debit: nextMonthStr(), paid: false },
       { id: uid(), card: 'メインカード', date: d2, memo: 'ガソリン', amount: 6800, debit: nextMonthStr(), paid: false },
@@ -372,10 +388,11 @@ function sampleData() {
 
 /* ===== 状態 ===== */
 var S;
+function normalizeState() { if (!Array.isArray(S.bills)) S.bills = []; }
 function load() {
   try {
     var raw = localStorage.getItem(KEY);
-    if (raw) { S = JSON.parse(raw); return; }
+    if (raw) { S = JSON.parse(raw); normalizeState(); return; }
   } catch (e) {}
   S = sampleData();
   save();
@@ -384,7 +401,21 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 
 /* ===== 集計 ===== */
 function bankTotal() { return S.accounts.reduce(function(a, x) { return a + num(x.balance); }, 0); }
-function creditUnpaid() { return S.cards.filter(function(x) { return !x.paid; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
+function billFor(card, debit) {
+  var found = null;
+  S.bills.forEach(function(b) { if (b.card === card && b.debit === debit) found = b; });
+  return found;
+}
+function creditUnpaid() {
+  var t = S.bills.filter(function(b) { return !b.paid; }).reduce(function(a, b) { return a + num(b.amount); }, 0);
+  t += S.cards.filter(function(x) { return !x.paid && !billFor(x.card, x.debit); }).reduce(function(a, x) { return a + num(x.amount); }, 0);
+  return t;
+}
+function creditUnpaidCount() {
+  var n = S.bills.filter(function(b) { return !b.paid; }).length;
+  n += S.cards.filter(function(x) { return !x.paid && !billFor(x.card, x.debit); }).length;
+  return n;
+}
 function creditThisMonth() { var t = ymOf(new Date()); return S.cards.filter(function(x) { return (x.date || '').slice(0, 7) === t; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
 function nisaTotal() { return S.nisa.reduce(function(a, x) { return a + num(x.value); }, 0); }
 function nisaPrincipal() { return S.nisa.reduce(function(a, x) { return a + num(x.principal); }, 0); }
@@ -406,7 +437,7 @@ function migrateFromV3() {
     if (!hasData) return;
     /* 新アプリ側がまだサンプルのままのときだけ置き換える */
     if (!(bankTotal() === 559000 && nisaTotal() === 625700 && schBalance() === 1414864)) return;
-    var ns = { accounts: [], cards: [], nisa: [], sch: [], fixed: [] };
+    var ns = { accounts: [], bills: [], cards: [], nisa: [], sch: [], fixed: [] };
     if (num(o.bank) > 0) ns.accounts.push({ id: uid(), name: '口座', balance: num(o.bank) });
     if (num(o.wallet) > 0) ns.accounts.push({ id: uid(), name: '財布の中', balance: num(o.wallet) });
     (o.nisa || []).forEach(function(n) { ns.nisa.push({ id: uid(), name: n.n, frame: 'つみたて', principal: num(n.bal), value: num(n.bal) }); });
@@ -421,7 +452,7 @@ function migrateFromV3() {
       var p = dm.split('-').map(Number);
       var u = new Date(p[0], p[1] - 2, 1);
       billedUsage[ymOf(u)] = dm;
-      ns.cards.push({ id: uid(), card: 'カード', date: dm + '-01', memo: '引落額（入力済み）', amount: num(bills[dm]), debit: dm, paid: dm < ymOf(new Date()) });
+      ns.bills.push({ id: uid(), card: 'カード', debit: dm, amount: num(bills[dm]), paid: dm < ymOf(new Date()) });
     });
     (o.log || []).forEach(function(e) {
       if (e.m !== 'card') return;
@@ -482,8 +513,7 @@ function renderHome() {
   $('qBank').textContent = yen(bankTotal());
   $('qBankSub').textContent = S.accounts.length + '口座';
   $('qCredit').textContent = yen(creditUnpaid());
-  var unpaidCount = S.cards.filter(function(x) { return !x.paid; }).length;
-  $('qCreditSub').textContent = '未払い ' + unpaidCount + '件';
+  $('qCreditSub').textContent = '未払い ' + creditUnpaidCount() + '件';
   $('qNisa').textContent = yen(nisaTotal());
   var pl = nisaTotal() - nisaPrincipal();
   $('qNisaSub').textContent = '損益 ' + (pl >= 0 ? '+' : '−') + yen(Math.abs(pl));
@@ -556,16 +586,18 @@ function cardNameOptions() {
 function renderCredit() {
   $('creditTotal').textContent = yen(creditUnpaid());
   var unpaid = S.cards.filter(function(x) { return !x.paid; });
-  $('creditCount').textContent = '未払い ' + unpaid.length + '件';
+  $('creditCount').textContent = '未払い ' + creditUnpaidCount() + '件';
   var byCard = {};
-  unpaid.forEach(function(x) { byCard[x.card] = (byCard[x.card] || 0) + num(x.amount); });
+  S.bills.filter(function(b) { return !b.paid; }).forEach(function(b) { byCard[b.card] = (byCard[b.card] || 0) + num(b.amount); });
+  unpaid.forEach(function(x) { if (!billFor(x.card, x.debit)) byCard[x.card] = (byCard[x.card] || 0) + num(x.amount); });
   $('creditChips').innerHTML = Object.keys(byCard).map(function(n) {
     return '<span class="chip">' + esc(n) + ' <span class="num">' + yen(byCard[n]) + '</span></span>';
   }).join('');
   cardNameOptions();
   function cardRow(x, paidSection) {
-    var row = document.createElement('div'); row.className = 'item' + (x.paid ? ' paid' : '');
-    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.memo || '（メモなし）') + '</div><div class="meta">' +
+    var covered = !x.paid && !!billFor(x.card, x.debit);
+    var row = document.createElement('div'); row.className = 'item' + (x.paid ? ' paid' : '') + (covered ? ' covered' : '');
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.memo || '（メモなし）') + (covered ? '<span class="badge">確定額に含まれます</span>' : '') + '</div><div class="meta">' +
       esc(x.card) + ' ／ ' + dateLabel(x.date) + ' 利用 ／ ' + ymLabel(x.debit) + '引き落とし</div></div><div class="amt num">' + yen(x.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
     var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = x.paid ? '戻す' : '支払済';
@@ -601,7 +633,37 @@ function renderCredit() {
   var paid = S.cards.filter(function(x) { return x.paid; });
   if (!paid.length) pl.innerHTML = '<div class="empty">支払い済みの明細はありません。</div>';
   paid.forEach(function(x) { pl.appendChild(cardRow(x, true)); });
+  var bl = $('billList'); bl.innerHTML = '';
+  S.bills.slice().sort(function(a, b) { return a.debit < b.debit ? -1 : 1; }).forEach(function(b) {
+    var row = document.createElement('div'); row.className = 'item' + (b.paid ? ' paid' : '');
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(b.card) + ' ／ ' + ymLabel(b.debit) + '引き落とし</div><div class="meta">確定した請求額</div></div><div class="amt num">' + yen(b.amount) + '</div>';
+    var bc = document.createElement('div'); bc.className = 'btn-col';
+    var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = b.paid ? '戻す' : '支払済';
+    bt.addEventListener('click', function() { b.paid = !b.paid; save(); renderAll(); });
+    var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
+    bd.addEventListener('click', function() {
+      if (!confirm('この確定額を削除しますか？（明細が再び未払いに数えられます）')) return;
+      S.bills = S.bills.filter(function(y) { return y.id !== b.id; });
+      save(); renderAll();
+    });
+    bc.appendChild(bt); bc.appendChild(bd); row.appendChild(bc);
+    bl.appendChild(row);
+  });
 }
+$('billSave').addEventListener('click', function() {
+  var card = $('billCard').value.trim(), amount = num($('billAmount').value), debit = $('billDebit').value || nextMonthStr();
+  if (!card) { alert('カード名を入力してください'); return; }
+  if (amount <= 0) { alert('確定額を入力してください'); return; }
+  var existing = billFor(card, debit);
+  if (existing) {
+    if (!confirm(card + 'の' + ymLabel(debit) + '引き落とし分は既に確定額が入っています。上書きしますか？')) return;
+    existing.amount = amount; existing.paid = false;
+  } else {
+    S.bills.push({ id: uid(), card: card, debit: debit, amount: amount, paid: false });
+  }
+  $('billAmount').value = '';
+  save(); renderAll();
+});
 function resetCardForm() {
   editCardId = null;
   $('cardName').value = ''; $('cardMemo').value = ''; $('cardAmount').value = '';
@@ -805,7 +867,7 @@ $('importFile').addEventListener('change', function() {
       var d = JSON.parse(reader.result);
       if (!d || !Array.isArray(d.accounts) || !Array.isArray(d.cards) || !Array.isArray(d.nisa) || !Array.isArray(d.sch) || !Array.isArray(d.fixed)) throw new Error('形式が違います');
       if (!confirm('現在のデータを読み込んだ内容で置き換えますか？')) return;
-      S = d; save(); resetBankForm(); resetCardForm(); resetNisaForm(); resetFixedForm(); renderAll();
+      S = d; normalizeState(); save(); resetBankForm(); resetCardForm(); resetNisaForm(); resetFixedForm(); renderAll();
       alert('復元しました');
     } catch (e) { alert('読み込めませんでした：' + e.message); }
   };
@@ -824,6 +886,7 @@ migrateFromV3();
 $('todayLabel').textContent = todayStr().replace(/-/g, '/');
 $('cardDate').value = todayStr();
 $('cardDebit').value = nextMonthStr();
+$('billDebit').value = nextMonthStr();
 $('schDate').value = todayStr();
 renderAll();
 
