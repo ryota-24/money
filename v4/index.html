@@ -36,6 +36,11 @@
   .hero h2 { color: rgba(255,255,255,0.75); }
   .hero .net { font-size: 38px; font-weight: 800; letter-spacing: 0.01em; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .hero .formula { font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 8px; line-height: 1.7; }
+  .hero { cursor: pointer; }
+  .hero-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  .hero-dots { font-size: 9px; letter-spacing: 0.35em; color: rgba(255,255,255,0.45); }
+  .hero-dots .on { color: #fff; }
+  .hero-hint { font-size: 10px; color: rgba(255,255,255,0.65); letter-spacing: 0.08em; }
   /* クイックカード */
   .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .quick button { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; text-align: left; font-family: inherit; cursor: pointer; }
@@ -111,10 +116,11 @@
 <main>
   <!-- ===== ホーム ===== -->
   <section id="tab-home" class="tab on">
-    <div class="card hero">
-      <h2>純資産</h2>
+    <div class="card hero" id="heroCard">
+      <h2 id="hLabel">支払いを引いた口座残高</h2>
       <div class="net" id="hNet">—</div>
       <div class="formula" id="hFormula">—</div>
+      <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで表示を切り替え</span></div>
     </div>
     <div class="quick">
       <button data-goto="bank"><div class="q-label">口座預金 <span class="arrow">›</span></div><div class="q-amt" id="qBank">—</div><div class="q-sub" id="qBankSub"></div></button>
@@ -441,9 +447,38 @@ document.querySelectorAll('nav button').forEach(function(b) { b.addEventListener
 document.querySelectorAll('[data-goto]').forEach(function(b) { b.addEventListener('click', function() { showTab(b.dataset.goto); }); });
 
 /* ===== ホーム ===== */
+var heroIdx = 0;
+function paidBalance() { return bankTotal() - creditUnpaid() - fixedTotal(); }
+function heroItems() {
+  return [
+    { label: '支払いを引いた口座残高', value: paidBalance(),
+      formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) },
+    { label: '純資産', value: netWorth(),
+      formula: '口座 ' + yen(bankTotal()) + ' ＋ NISA ' + yen(nisaTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 奨学金 ' + yen(schBalance()) },
+    { label: '口座預金', value: bankTotal(),
+      formula: S.accounts.length + '口座の合計' },
+    { label: 'NISA評価額', value: nisaTotal(),
+      formula: '元本 ' + yen(nisaPrincipal()) + ' ／ 損益 ' + yen(nisaTotal() - nisaPrincipal()) },
+    { label: '総資産（口座＋NISA）', value: bankTotal() + nisaTotal(),
+      formula: '口座 ' + yen(bankTotal()) + ' ＋ NISA ' + yen(nisaTotal()) }
+  ];
+}
+function renderHero() {
+  var items = heroItems();
+  var it = items[heroIdx % items.length];
+  $('hLabel').textContent = it.label;
+  $('hNet').textContent = yen(it.value);
+  $('hFormula').textContent = it.formula;
+  $('hDots').innerHTML = items.map(function(_, i) {
+    return '<span class="' + (i === heroIdx ? 'on' : '') + '">●</span>';
+  }).join('');
+}
+$('heroCard').addEventListener('click', function() {
+  heroIdx = (heroIdx + 1) % heroItems().length;
+  renderHero();
+});
 function renderHome() {
-  $('hNet').textContent = yen(netWorth());
-  $('hFormula').textContent = '口座 ' + yen(bankTotal()) + ' ＋ NISA ' + yen(nisaTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 奨学金 ' + yen(schBalance());
+  renderHero();
   $('qBank').textContent = yen(bankTotal());
   $('qBankSub').textContent = S.accounts.length + '口座';
   $('qCredit').textContent = yen(creditUnpaid());
