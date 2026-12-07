@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 49</div>
+  <div class="ver-cursive" id="verTop">Version 50</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v49</p>
+      <p class="note" id="appVer">アプリ版 v50</p>
     </div>
     </div></div>
   </section>
@@ -589,12 +589,12 @@ function billFor(card, debit) {
 }
 function creditUnpaid() {
   var t = S.bills.filter(function(b) { return !b.paid; }).reduce(function(a, b) { return a + num(b.amount); }, 0);
-  t += S.cards.filter(function(x) { return !x.paid && !billFor(x.card, x.debit); }).reduce(function(a, x) { return a + num(x.amount); }, 0);
+  t += S.cards.filter(function(x) { return !x.paid && !x.inBill; }).reduce(function(a, x) { return a + num(x.amount); }, 0);
   return t;
 }
 function creditUnpaidCount() {
   var n = S.bills.filter(function(b) { return !b.paid; }).length;
-  n += S.cards.filter(function(x) { return !x.paid && !billFor(x.card, x.debit); }).length;
+  n += S.cards.filter(function(x) { return !x.paid && !x.inBill; }).length;
   return n;
 }
 function creditThisMonth() { var t = ymOf(new Date()); return S.cards.filter(function(x) { return (x.date || '').slice(0, 7) === t; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
@@ -765,7 +765,7 @@ function cashEvents(days) {
     if (debit) add(debitDate(debit), -num(x.amount), '割り勘 ' + (x.memo || x.who));
   });
   var grouped = {};
-  S.cards.filter(function(x) { return !x.paid && !billFor(x.card, x.debit); }).forEach(function(x) {
+  S.cards.filter(function(x) { return !x.paid && !x.inBill; }).forEach(function(x) {
     var key = x.card + '|' + x.debit;
     grouped[key] = (grouped[key] || 0) + num(x.amount);
   });
@@ -1193,17 +1193,23 @@ function renderCredit() {
   $('creditCount').textContent = '未払い ' + creditUnpaidCount() + '件';
   var byCard = {};
   S.bills.filter(function(b) { return !b.paid; }).forEach(function(b) { byCard[b.card] = (byCard[b.card] || 0) + num(b.amount); });
-  unpaid.forEach(function(x) { if (!billFor(x.card, x.debit)) byCard[x.card] = (byCard[x.card] || 0) + num(x.amount); });
+  unpaid.forEach(function(x) { if (!x.inBill) byCard[x.card] = (byCard[x.card] || 0) + num(x.amount); });
   $('creditChips').innerHTML = Object.keys(byCard).map(function(n) {
     return '<span class="chip">' + esc(n) + ' <span class="num">' + yen(byCard[n]) + '</span></span>';
   }).join('');
   cardNameOptions();
   function cardRow(x, paidSection) {
-    var covered = !x.paid && !!billFor(x.card, x.debit);
+    var covered = !x.paid && !!x.inBill && !!billFor(x.card, x.debit);
     var row = document.createElement('div'); row.className = 'item' + (x.paid ? ' paid' : '') + (covered ? ' covered' : '');
     row.innerHTML = '<div class="grow"><div class="name">' + esc(x.memo || '（メモなし）') + (covered ? '<span class="badge">確定額に含まれます</span>' : '') + '</div><div class="meta">' +
       esc(x.card) + ' ／ ' + dateLabel(x.date) + ' 利用 ／ ' + ymLabel(x.debit) + '引き落とし</div></div><div class="amt num">' + yen(x.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
+    if (!x.paid && billFor(x.card, x.debit)) {
+      var bi = document.createElement('button'); bi.className = 'small' + (x.inBill ? ' blue' : '');
+      bi.textContent = x.inBill ? '確定額に含まれている' : '確定額に含まれていない';
+      bi.addEventListener('click', function() { x.inBill = !x.inBill; save(); renderAll(); });
+      bc.appendChild(bi);
+    }
     var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = x.paid ? '戻す' : '支払済';
     bt.addEventListener('click', function() {
       var acc = S.accounts[0];
