@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 35</div>
+  <div class="ver-cursive" id="verTop">Version 36</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -200,7 +200,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v35</p>
+      <p class="note" id="appVer">アプリ版 v36</p>
     </div>
     </div></div>
   </section>
@@ -743,22 +743,16 @@ function cashForecast(days) {
 function spendableCalc() {
   var now = new Date(); now.setHours(0, 0, 0, 0);
   var ev = cashEvents(120);
-  var nextIn = null;
-  ev.forEach(function(e) { if (!nextIn && e.amount > 0) nextIn = e; });
-  var horizon = nextIn
-    ? new Date(nextIn.date.getFullYear(), nextIn.date.getMonth() + 2, 0)
-    : new Date(now.getFullYear(), now.getMonth() + 2, 0);
-  var out = 0;
-  ev.forEach(function(e) { if (e.amount < 0 && e.date <= horizon) out += -e.amount; });
-  /* 次の入金日に複数入る場合（給与＋ボーナス等）は、その日の合計を数える */
-  var nextInAmount = 0, nextInLabels = [];
-  if (nextIn) ev.forEach(function(e) {
-    if (e.amount > 0 && e.date.getTime() === nextIn.date.getTime()) { nextInAmount += e.amount; nextInLabels.push(e.label); }
+  /* 翌月末まで：その期間に入る給与・ボーナスも、支払いも、全部数える */
+  var horizon = new Date(now.getFullYear(), now.getMonth() + 2, 0);
+  var inTotal = 0, out = 0, inLabels = [];
+  ev.forEach(function(e) {
+    if (e.date > horizon) return;
+    if (e.amount > 0) { inTotal += e.amount; inLabels.push((e.date.getMonth() + 1) + '/' + e.date.getDate() + ' ' + e.label); }
+    else out += -e.amount;
   });
-  var days = Math.max(0, Math.round((horizon - now) / 86400000));
-  var living = num(S.dailyBudget) * days;
-  var value = bankTotal() + nextInAmount - out;
-  return { value: value, nextIn: nextIn, nextInAmount: nextInAmount, nextInLabels: nextInLabels, out: out, horizon: horizon, living: living };
+  var value = bankTotal() + inTotal - out;
+  return { value: value, inTotal: inTotal, inLabels: inLabels, out: out, horizon: horizon };
 }
 function spendable() { return spendableCalc().value; }
 function nextIncomeLabel() {
@@ -782,7 +776,7 @@ function heroItems() {
       formula: (function() {
         var c = spendableCalc();
         return '口座 ' + yen(bankTotal()) +
-          (c.nextIn ? ' ＋ 次の入金 ' + yen(c.nextInAmount) + '（' + (c.nextIn.date.getMonth() + 1) + '/' + c.nextIn.date.getDate() + ' ' + c.nextInLabels.join('＋') + '）' : '') +
+          ' ＋ ' + (c.horizon.getMonth() + 1) + '月末までの入金 ' + yen(c.inTotal) + (c.inLabels.length ? '（' + c.inLabels.join('、') + '）' : '') +
           ' － ' + (c.horizon.getMonth() + 1) + '月末までの確定支払い ' + yen(c.out) +
           ' ＝ ' + (c.horizon.getMonth() + 1) + '月末に残る見込み';
       })() },
