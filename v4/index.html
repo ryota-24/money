@@ -37,6 +37,10 @@
   .hero .net { font-size: 38px; font-weight: 800; letter-spacing: 0.01em; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .hero .formula { font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 8px; line-height: 1.7; }
   .hero { cursor: pointer; }
+  .hero-sheet { min-height: calc(100dvh - 200px); display: flex; margin-bottom: 14px; }
+  .hero-sheet .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; margin-bottom: 0; }
+  .hero-sheet .hero .net { font-size: 46px; }
+  .sheet-hint { text-align: center; color: var(--muted); font-size: 11px; margin: -6px 0 14px; letter-spacing: 0.1em; }
   .hero-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
   .hero-dots { font-size: 9px; letter-spacing: 0.35em; color: rgba(255,255,255,0.45); }
   .hero-dots .on { color: #fff; }
@@ -119,12 +123,15 @@
 <main>
   <!-- ===== ホーム ===== -->
   <section id="tab-home" class="tab on">
+    <div class="hero-sheet">
     <div class="card hero" id="heroCard">
       <h2 id="hLabel">今、使っていいお金</h2>
       <div class="net" id="hNet">—</div>
       <div class="formula" id="hFormula">—</div>
       <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで表示を切り替え</span></div>
     </div>
+    </div>
+    <div class="sheet-hint">↓ スクロールで内訳</div>
     <div class="quick">
       <button data-goto="bank"><div class="q-label">口座預金 <span class="arrow">›</span></div><div class="q-amt" id="qBank">—</div><div class="q-sub" id="qBankSub"></div></button>
       <button data-goto="credit"><div class="q-label">クレジット未払い <span class="arrow">›</span></div><div class="q-amt" id="qCredit">—</div><div class="q-sub" id="qCreditSub"></div></button>
@@ -152,7 +159,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v20</p>
+      <p class="note" id="appVer">アプリ版 v21</p>
     </div>
   </section>
 
@@ -195,7 +202,7 @@
       <input type="text" id="incomeName" placeholder="例：給与">
       <div class="form-row">
         <div><label>金額（円）</label><input type="number" id="incomeAmount" inputmode="numeric" placeholder="0"></div>
-        <div><label>入金日（毎月）</label><input type="number" id="incomeDay" inputmode="numeric" min="1" max="31" placeholder="25"></div>
+        <div><label>入金日（毎月）</label><select id="incomeDay" class="day-select"></select></div>
       </div>
       <label>入金先口座</label>
       <select id="incomeAccount"></select>
@@ -314,7 +321,7 @@
       </div>
       <div class="form-row">
         <div><label>年利（％）</label><input type="number" id="schSetRate" inputmode="decimal" step="0.001" placeholder="例：0.369"></div>
-        <div><label>引き落とし日（毎月）</label><input type="number" id="schSetDay" inputmode="numeric" min="1" max="31" placeholder="27"></div>
+        <div><label>引き落とし日（毎月）</label><select id="schSetDay" class="day-select"></select></div>
       </div>
       <div class="form-row">
         <div><label>残り回数</label><input type="number" id="schSetRemaining" inputmode="numeric" placeholder="例：130"></div>
@@ -353,7 +360,7 @@
       <input type="text" id="fixedName" placeholder="例：家賃">
       <div class="form-row">
         <div><label>金額（円）</label><input type="number" id="fixedAmount" inputmode="numeric" placeholder="0"></div>
-        <div><label>引き落とし日（毎月）</label><input type="number" id="fixedDay" inputmode="numeric" min="1" max="31" placeholder="27"></div>
+        <div><label>引き落とし日（毎月）</label><select id="fixedDay" class="day-select"></select></div>
       </div>
       <label>支払い方法</label>
       <div class="seg" id="fixedPaySeg">
@@ -394,6 +401,11 @@ function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
 function yen(v) { return '¥' + Math.round(num(v)).toLocaleString('ja-JP'); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
+function dayLabel(d) { return num(d) >= 99 ? '月末' : num(d) + '日'; }
+function dateOfDay(year, monthIdx, day) {
+  var last = new Date(year, monthIdx + 1, 0).getDate();
+  return new Date(year, monthIdx, num(day) >= 99 ? last : Math.min(num(day) || 27, last));
+}
 function ymOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
 function todayStr() { var d = new Date(); return ymOf(d) + '-' + pad(d.getDate()); }
 function nextMonthStr() { var d = new Date(); d.setMonth(d.getMonth() + 1); return ymOf(d); }
@@ -504,7 +516,7 @@ function applyScholarPayments() {
   while (guard++ < 24) {
     var last = sc.lastApplied || ymOf(now);
     var parts = last.split('-').map(Number);
-    var next = new Date(parts[0], parts[1], Math.min(num(sc.day) || 27, 28));
+    var next = dateOfDay(parts[0], parts[1], num(sc.day) || 27);
     if (next > now || num(sc.balance) <= 0) break;
     var interest = num(sc.balance) * (num(sc.rate) / 100) / 12;
     var pay = Math.min(num(sc.monthly), num(sc.balance) + interest);
@@ -598,7 +610,7 @@ function cashEvents(days) {
   function monthlyDates(day, months) {
     var out = [];
     for (var k = 0; k < 5; k++) {
-      var d = new Date(now.getFullYear(), now.getMonth() + k, Math.min(day || 27, 28));
+      var d = dateOfDay(now.getFullYear(), now.getMonth() + k, day || 27);
       if (months && months.indexOf(d.getMonth() + 1) < 0) continue;
       out.push(d);
     }
@@ -655,10 +667,22 @@ function cashForecast(days) {
   });
   return min;
 }
-function spendable() {
-  var f = cashForecast(90);
-  return f.balance - num(S.reserve) - num(S.dailyBudget) * f.days;
+function spendableCalc() {
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  var ev = cashEvents(120);
+  var nextIn = null;
+  ev.forEach(function(e) { if (!nextIn && e.amount > 0) nextIn = e; });
+  var horizon = nextIn
+    ? new Date(nextIn.date.getFullYear(), nextIn.date.getMonth() + 2, 0)
+    : new Date(now.getFullYear(), now.getMonth() + 2, 0);
+  var out = 0;
+  ev.forEach(function(e) { if (e.amount < 0 && e.date <= horizon) out += -e.amount; });
+  var days = Math.max(0, Math.round((horizon - now) / 86400000));
+  var living = num(S.dailyBudget) * days;
+  var value = bankTotal() + (nextIn ? nextIn.amount : 0) - out - num(S.reserve) - living;
+  return { value: value, nextIn: nextIn, out: out, horizon: horizon, living: living };
 }
+function spendable() { return spendableCalc().value; }
 function nextIncomeLabel() {
   var now = new Date(), best = null;
   S.incomes.forEach(function(x) {
@@ -678,11 +702,12 @@ function heroItems() {
   return [
     { label: '今、使っていいお金', value: spendable(),
       formula: (function() {
-        var f = cashForecast(90);
-        return '90日先までの入出金を見て、一番薄い日（' + (f.date.getMonth() + 1) + '/' + f.date.getDate() + '）の残高見込み ' + yen(f.balance) +
+        var c = spendableCalc();
+        return '口座 ' + yen(bankTotal()) +
+          (c.nextIn ? ' ＋ 次の入金 ' + yen(c.nextIn.amount) + '（' + (c.nextIn.date.getMonth() + 1) + '/' + c.nextIn.date.getDate() + ' ' + c.nextIn.label + '）' : '') +
+          ' － ' + (c.horizon.getMonth() + 1) + '月末までの確定支払い ' + yen(c.out) +
           ' － 残しておく分 ' + yen(num(S.reserve)) +
-          (num(S.dailyBudget) > 0 ? ' － 生活費予算 ' + yen(num(S.dailyBudget) * f.days) : '') +
-          (nextIncomeLabel() ? ' ／ ' + nextIncomeLabel() : '');
+          (c.living > 0 ? ' － 生活費予算 ' + yen(c.living) : '');
       })() },
     { label: '支払いを引いた口座残高', value: paidBalance(),
       formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) },
@@ -826,8 +851,8 @@ function renderIncome() {
     var acc = incomeAccount(x);
     var row = document.createElement('div'); row.className = 'item';
     var when = x.freq === 'bonus'
-      ? ((x.months && x.months.length ? x.months : [6, 12]).join('月・') + '月の' + num(x.day) + '日')
-      : ('毎月' + num(x.day) + '日');
+      ? ((x.months && x.months.length ? x.months : [6, 12]).join('月・') + '月の' + dayLabel(x.day))
+      : ('毎月' + dayLabel(x.day));
     row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">' + when + ' ／ ' +
       (acc ? esc(acc.name) + 'へ入金' : '入金先口座なし') + '</div></div><div class="amt num">' + yen(x.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
@@ -876,7 +901,7 @@ $('incomeSave').addEventListener('click', function() {
   var name = $('incomeName').value.trim(), amount = num($('incomeAmount').value), day = num($('incomeDay').value);
   if (!name) { alert('収入名を入力してください'); return; }
   if (amount <= 0) { alert('金額を入力してください'); return; }
-  if (day < 1 || day > 31) { alert('入金日は1〜31で入力してください'); return; }
+  if (day < 1 || (day > 31 && day < 99)) { alert('入金日を選んでください'); return; }
   var months = [];
   if (incomeFreq === 'bonus') {
     var m1 = num($('incomeMonth1').value) || 6, m2 = num($('incomeMonth2').value) || 12;
@@ -1140,7 +1165,7 @@ $('schSetSave').addEventListener('click', function() {
   sc.monthly = Math.max(0, num($('schSetMonthly').value));
   sc.rate = Math.max(0, parseFloat($('schSetRate').value) || 0);
   var day = num($('schSetDay').value);
-  if (day < 1 || day > 31) { alert('引き落とし日は1〜31で入力してください'); return; }
+  if (day < 1 || (day > 31 && day < 99)) { alert('引き落とし日を選んでください'); return; }
   sc.day = day;
   sc.remaining = Math.max(0, num($('schSetRemaining').value));
   sc.accountId = $('schSetAccount').value || '';
@@ -1178,7 +1203,7 @@ function renderFixed() {
   if (!S.fixed.length) list.innerHTML = '<div class="empty">固定費はまだありません。</div>';
   S.fixed.slice().sort(function(a, b) { return num(a.day) - num(b.day); }).forEach(function(x) {
     var row = document.createElement('div'); row.className = 'item';
-    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">毎月' + num(x.day) + '日 ／ ' +
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">毎月' + dayLabel(x.day) + ' ／ ' +
       (x.pay === 'card' ? 'カード（' + esc(x.card || '') + '）' : '口座引き落とし') + '</div></div><div class="amt num">' + yen(x.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
     var be = document.createElement('button'); be.className = 'small blue'; be.textContent = '編集';
@@ -1212,7 +1237,7 @@ $('fixedSave').addEventListener('click', function() {
   var name = $('fixedName').value.trim(), amount = num($('fixedAmount').value), day = num($('fixedDay').value);
   if (!name) { alert('項目名を入力してください'); return; }
   if (amount <= 0) { alert('金額を入力してください'); return; }
-  if (day < 1 || day > 31) { alert('引き落とし日は1〜31で入力してください'); return; }
+  if (day < 1 || (day > 31 && day < 99)) { alert('引き落とし日を選んでください'); return; }
   var rec = { name: name, amount: amount, day: day, pay: fixedPay, card: fixedPay === 'card' ? $('fixedCard').value.trim() : '' };
   if (editFixedId) {
     S.fixed.forEach(function(x) { if (x.id === editFixedId) { Object.assign(x, rec); } });
@@ -1296,6 +1321,13 @@ $('todayLabel').textContent = todayStr().replace(/-/g, '/');
 $('cardDate').value = todayStr();
 $('cardDebit').value = nextMonthStr();
 $('billDebit').value = nextMonthStr();
+document.querySelectorAll('.day-select').forEach(function(sel) {
+  var html = '';
+  for (var d = 1; d <= 31; d++) html += '<option value="' + d + '">' + d + '日</option>';
+  html += '<option value="99">月末</option>';
+  sel.innerHTML = html;
+  sel.value = '27';
+});
 renderAll();
 
 if ('serviceWorker' in navigator) {
