@@ -120,7 +120,7 @@
   <!-- ===== ホーム ===== -->
   <section id="tab-home" class="tab on">
     <div class="card hero" id="heroCard">
-      <h2 id="hLabel">支払いを引いた口座残高</h2>
+      <h2 id="hLabel">今、使っていいお金</h2>
       <div class="net" id="hNet">—</div>
       <div class="formula" id="hFormula">—</div>
       <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで表示を切り替え</span></div>
@@ -152,7 +152,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v17</p>
+      <p class="note" id="appVer">アプリ版 v18</p>
     </div>
   </section>
 
@@ -163,6 +163,9 @@
         <div><div class="t-label">口座預金 合計</div><div class="t-sub" id="bankCount"></div></div>
         <div class="t-amt num" id="bankTotal">—</div>
       </div>
+      <label>手元に残しておく金額（円）</label>
+      <input type="number" id="reserveInput" inputmode="numeric" placeholder="例：100000">
+      <p class="note">ここに入れた分は「今、使っていいお金」から引かれます。旅行や急な出費のために残したい額を入れてください。</p>
     </div>
     <div class="card">
       <h2 id="bankFormTitle">口座を追加</h2>
@@ -428,7 +431,7 @@ function sampleData() {
 
 /* ===== 状態 ===== */
 var S;
-function normalizeState() { if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.incomes)) S.incomes = []; }
+function normalizeState() { if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.incomes)) S.incomes = []; if (typeof S.reserve !== 'number') S.reserve = 0; }
 function load() {
   try {
     var raw = localStorage.getItem(KEY);
@@ -527,8 +530,26 @@ document.querySelectorAll('[data-goto]').forEach(function(b) { b.addEventListene
 /* ===== ホーム ===== */
 var heroIdx = 0;
 function paidBalance() { return bankTotal() - creditUnpaid() - fixedTotal(); }
+function spendable() { return paidBalance() - num(S.reserve); }
+function nextIncomeLabel() {
+  var now = new Date(), best = null;
+  S.incomes.forEach(function(x) {
+    var months = x.freq === 'bonus' ? (x.months && x.months.length ? x.months : [6, 12]) : null;
+    for (var k = 0; k < 14; k++) {
+      var d = new Date(now.getFullYear(), now.getMonth() + k, Math.min(num(x.day) || 25, 28));
+      if (d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) continue;
+      if (months && months.indexOf(d.getMonth() + 1) < 0) continue;
+      if (!best || d < best.d) best = { d: d, x: x };
+      break;
+    }
+  });
+  if (!best) return '';
+  return '次の入金：' + (best.d.getMonth() + 1) + '/' + best.d.getDate() + ' ' + best.x.name + ' ' + yen(best.x.amount);
+}
 function heroItems() {
   return [
+    { label: '今、使っていいお金', value: spendable(),
+      formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) + ' － 残しておく分 ' + yen(num(S.reserve)) + (nextIncomeLabel() ? ' ／ ' + nextIncomeLabel() : '') },
     { label: '支払いを引いた口座残高', value: paidBalance(),
       formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) },
     { label: '純資産', value: netWorth(),
@@ -582,6 +603,7 @@ function renderHome() {
 var editBankId = null;
 function renderBank() {
   $('bankTotal').textContent = yen(bankTotal());
+  if (document.activeElement !== $('reserveInput')) $('reserveInput').value = num(S.reserve) || '';
   $('bankCount').textContent = S.accounts.length + '口座';
   var list = $('bankList'); list.innerHTML = '';
   if (!S.accounts.length) list.innerHTML = '<div class="empty">口座はまだありません。</div>';
@@ -624,6 +646,11 @@ $('bankSave').addEventListener('click', function() {
 });
 $('bankCancel').addEventListener('click', resetBankForm);
 
+
+$('reserveInput').addEventListener('change', function() {
+  S.reserve = Math.max(0, num(this.value));
+  save(); renderAll();
+});
 
 /* ===== 給与・定期収入 ===== */
 var editIncomeId = null;
