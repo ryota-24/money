@@ -50,6 +50,12 @@
   .preset:active { background: #dbeafe; }
   input, select { min-height: 48px; }
   button.primary { padding: 15px; font-size: 16px; }
+  .quick-amt { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
+  .quick-amt button { padding: 14px 4px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .quick-amt button:active { background: #dbeafe; }
+  .seg-row { display: flex; gap: 8px; margin: 8px 0; }
+  .seg-row button { flex: 1; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .seg-row button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
   .hero-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
   .hero-dots { font-size: 9px; letter-spacing: 0.35em; color: rgba(255,255,255,0.45); }
   .hero-dots .on { color: #fff; }
@@ -143,6 +149,34 @@
     <div class="sheet-hint">長押しで内訳を表示</div>
     <div class="detail-sheet" id="detailSheet"><div class="detail-inner">
     <button class="detail-close" id="detailClose">閉じる</button>
+    <div class="card">
+      <h2>クイック支出（タップで記録）</h2>
+      <div class="seg-row" id="qeCat">
+        <button type="button" data-qecat="交通費" class="on">交通費</button>
+        <button type="button" data-qecat="食費">食費</button>
+        <button type="button" data-qecat="日用品">日用品</button>
+        <button type="button" data-qecat="外食">外食</button>
+      </div>
+      <div class="seg-row" id="qePay">
+        <button type="button" data-qepay="card" class="on">カード</button>
+        <button type="button" data-qepay="bank">現金・口座</button>
+      </div>
+      <div class="quick-amt" id="qeAmounts">
+        <button type="button" data-qeamt="200">¥200</button>
+        <button type="button" data-qeamt="300">¥300</button>
+        <button type="button" data-qeamt="500">¥500</button>
+        <button type="button" data-qeamt="1000">¥1,000</button>
+        <button type="button" data-qeamt="1500">¥1,500</button>
+        <button type="button" data-qeamt="2000">¥2,000</button>
+        <button type="button" data-qeamt="3000">¥3,000</button>
+        <button type="button" data-qeamt="5000">¥5,000</button>
+      </div>
+      <div class="form-grid">
+        <div><label>金額を直接入力</label><input type="number" id="qeCustom" inputmode="numeric" placeholder="例：640"></div>
+        <div><label>&nbsp;</label><button type="button" class="primary" id="qeAdd">この金額で記録</button></div>
+      </div>
+      <p class="note" id="qeMsg">交通費なら金額ボタンを押すだけ。カード払いは来月引き落としに、現金・口座は口座残高から引かれます。</p>
+    </div>
     <div class="quick">
       <button data-goto="bank"><div class="q-label">口座預金 <span class="arrow">›</span></div><div class="q-amt" id="qBank">—</div><div class="q-sub" id="qBankSub"></div></button>
       <button data-goto="credit"><div class="q-label">クレジット未払い <span class="arrow">›</span></div><div class="q-amt" id="qCredit">—</div><div class="q-sub" id="qCreditSub"></div></button>
@@ -170,7 +204,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v26</p>
+      <p class="note" id="appVer">アプリ版 v27</p>
     </div>
     </div></div>
   </section>
@@ -766,6 +800,39 @@ $('heroCard').addEventListener('click', function() {
   renderHero();
 });
 $('detailClose').addEventListener('click', function() { $('detailSheet').classList.remove('on'); });
+var qeCat = '交通費', qePay = 'card';
+function segWire(id, attr, set) {
+  $(id).querySelectorAll('button').forEach(function(b) {
+    b.addEventListener('click', function() {
+      $(id).querySelectorAll('button').forEach(function(x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      set(b.dataset[attr]);
+    });
+  });
+}
+segWire('qeCat', 'qecat', function(v) { qeCat = v; });
+segWire('qePay', 'qepay', function(v) { qePay = v; });
+function quickExpense(amount) {
+  if (amount <= 0) { alert('金額を入力してください'); return; }
+  if (qePay === 'card') {
+    var now = new Date();
+    var nx = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    var cardName = 'Olive Gold';
+    var existing = S.cards.find(function(x) { return x.card; });
+    if (existing) cardName = existing.card;
+    S.cards.push({ id: uid(), card: cardName, date: todayStr(), memo: qeCat, amount: amount, debit: ymOf(nx), paid: false });
+  } else {
+    if (!S.accounts.length) { alert('先に口座を登録してください'); return; }
+    S.accounts[0].balance = num(S.accounts[0].balance) - amount;
+  }
+  save(); renderAll();
+  $('qeMsg').textContent = qeCat + ' ' + yen(amount) + ' を記録しました（' + (qePay === 'card' ? 'カード・来月引き落とし' : '口座から差し引き') + '）';
+  $('qeCustom').value = '';
+}
+$('qeAmounts').querySelectorAll('button').forEach(function(b) {
+  b.addEventListener('click', function() { quickExpense(num(b.dataset.qeamt)); });
+});
+$('qeAdd').addEventListener('click', function() { quickExpense(num($('qeCustom').value)); });
 $('detailSheet').addEventListener('click', function(e) {
   if (e.target === this) this.classList.remove('on');
 });
