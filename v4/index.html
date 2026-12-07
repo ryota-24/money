@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 37</div>
+  <div class="ver-cursive" id="verTop">Version 38</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -200,7 +200,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v37</p>
+      <p class="note" id="appVer">アプリ版 v38</p>
     </div>
     </div></div>
   </section>
@@ -780,14 +780,10 @@ function heroItems() {
           ' － ' + (c.horizon.getMonth() + 1) + '月末までの確定支払い ' + yen(c.out) +
           ' ＝ ' + (c.horizon.getMonth() + 1) + '月末に残る見込み';
       })() },
-    { label: '純資産', value: netWorth(),
-      formula: '口座 ' + yen(bankTotal()) + ' ＋ NISA ' + yen(nisaTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 奨学金 ' + yen(schBalance()) },
     { label: '口座預金', value: bankTotal(),
       formula: S.accounts.length + '口座の合計' },
     { label: 'NISA評価額', value: nisaTotal(),
       formula: '元本 ' + yen(nisaPrincipal()) + ' ／ 損益 ' + yen(nisaTotal() - nisaPrincipal()) },
-    { label: '総資産（口座＋NISA）', value: bankTotal() + nisaTotal(),
-      formula: '口座 ' + yen(bankTotal()) + ' ＋ NISA ' + yen(nisaTotal()) }
   ];
 }
 function renderHero() {
