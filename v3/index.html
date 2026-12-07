@@ -152,7 +152,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v14</p>
+      <p class="note" id="appVer">アプリ版 v15</p>
     </div>
   </section>
 
@@ -971,6 +971,16 @@ $('importFile').addEventListener('change', function() {
   reader.onload = function() {
     try {
       var d = JSON.parse(reader.result);
+      /* NISAだけのJSON（{"nisa":[...]}）はNISA部分だけを置き換える */
+      if (d && Array.isArray(d.nisa) && !Array.isArray(d.accounts)) {
+        if (!confirm('NISAの保有銘柄だけを読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
+        S.nisa = d.nisa.map(function(x) {
+          return { id: x.id || uid(), name: x.name || '', frame: x.frame || 'つみたて', principal: num(x.principal), value: num(x.value) };
+        });
+        save(); renderAll();
+        alert('NISAを取り込みました');
+        return;
+      }
       if (!d || !Array.isArray(d.accounts) || !Array.isArray(d.cards) || !Array.isArray(d.nisa) || !Array.isArray(d.sch) || !Array.isArray(d.fixed)) throw new Error('形式が違います');
       if (!confirm('現在のデータを読み込んだ内容で置き換えますか？')) return;
       S = d; normalizeState(); save(); resetBankForm(); resetIncomeForm(); resetCardForm(); resetNisaForm(); resetFixedForm(); renderAll();
