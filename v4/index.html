@@ -133,13 +133,19 @@
   .tab.on { display: block; animation: tabin 0.22s ease-out; }
   @keyframes tabin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .note { font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .update-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: #1e40af; color: #fff; font-size: 13px; font-weight: 700; text-align: center; padding: 10px 14px calc(10px); display: none; }
+  .update-bar.on { display: block; }
+  .update-track { height: 5px; background: rgba(255,255,255,0.3); border-radius: 99px; margin-top: 7px; overflow: hidden; }
+  .update-fill { height: 100%; width: 40%; background: #fff; border-radius: 99px; animation: updslide 1.1s ease-in-out infinite alternate; }
+  @keyframes updslide { from { margin-left: 0; } to { margin-left: 60%; } }
   .ver-cursive { font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive; font-size: 21px; font-weight: 700; color: #2563eb; transform: rotate(-4deg); letter-spacing: 0.02em; }
 </style>
 </head>
 <body>
+<div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 29</div>
+  <div class="ver-cursive" id="verTop">Version 30</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -211,7 +217,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v29</p>
+      <p class="note" id="appVer">アプリ版 v30</p>
     </div>
     </div></div>
   </section>
@@ -1493,9 +1499,32 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     window.location.reload();
   });
+  function showUpdate(msg, sticky) {
+    var bar = document.getElementById('updateBar');
+    document.getElementById('updateMsg').textContent = msg;
+    bar.classList.add('on');
+    if (!sticky) setTimeout(function() { bar.classList.remove('on'); }, 1800);
+  }
   window.addEventListener('load', function() {
+    showUpdate('更新を確認しています…', true);
     navigator.serviceWorker.register('sw.js').then(function(reg) {
-      reg.update();
+      var settled = false;
+      function doneLatest() {
+        if (settled) return;
+        settled = true;
+        showUpdate('最新版です', false);
+      }
+      reg.addEventListener('updatefound', function() {
+        settled = true;
+        showUpdate('新しい版を更新しています…あと数秒で自動で切り替わります', true);
+        var nw = reg.installing;
+        if (nw) nw.addEventListener('statechange', function() {
+          if (nw.state === 'installed' || nw.state === 'activated') {
+            showUpdate('更新が終わりました。切り替えます…', true);
+          }
+        });
+      });
+      reg.update().then(function() { setTimeout(doneLatest, 2500); }).catch(doneLatest);
       document.addEventListener('visibilitychange', function() {
         if (document.visibilityState === 'visible') reg.update();
       });
