@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 57</div>
+  <div class="ver-cursive" id="verTop">Version 58</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -161,7 +161,6 @@
       <h2 id="hLabel">結果的に残るお金</h2>
       <div class="net" id="hNet">—</div>
       <div class="formula" id="hFormula">—</div>
-      <div id="homeCardLine" style="font-size:13px;opacity:.92;margin-top:6px">—</div>
       <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで表示を切り替え</span></div>
     </div>
     </div>
@@ -206,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v57</p>
+      <p class="note" id="appVer">アプリ版 v58</p>
     </div>
     </div></div>
   </section>
@@ -856,6 +855,16 @@ function heroItems() {
       })() },
     { label: '口座預金', value: bankTotal(),
       formula: S.accounts.length + '口座の合計' },
+    (function() {
+      var now = new Date();
+      var ym = ymOf(now);
+      var nextYm = ymOf(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+      var d1 = cardDebitDate(now.getFullYear(), now.getMonth());
+      var d2 = cardDebitDate(now.getFullYear(), now.getMonth() + 1);
+      return { label: '今月のクレカ支払い（' + (d1.getMonth() + 1) + '/' + d1.getDate() + '）',
+        value: cardDebitTotal(ym),
+        formula: '次回 ' + (d2.getMonth() + 1) + '/' + d2.getDate() + ' は ' + yen(cardDebitTotal(nextYm)) };
+    })(),
   ];
 }
 function renderHero() {
@@ -992,14 +1001,6 @@ function cardDebitTotal(ym) {
 }
 function renderHome() {
   renderHero();
-  (function() {
-    var now = new Date();
-    var ym = ymOf(now);
-    var nextYm = ymOf(new Date(now.getFullYear(), now.getMonth() + 1, 1));
-    var d1 = cardDebitDate(now.getFullYear(), now.getMonth());
-    var d2 = cardDebitDate(now.getFullYear(), now.getMonth() + 1);
-    $('homeCardLine').textContent = 'クレカ ' + (d1.getMonth() + 1) + '/' + d1.getDate() + ' ' + yen(cardDebitTotal(ym)) + ' ／ 次回 ' + (d2.getMonth() + 1) + '/' + d2.getDate() + ' ' + yen(cardDebitTotal(nextYm));
-  })();
   $('qBank').textContent = yen(bankTotal());
   $('qBankSub').textContent = S.accounts.length + '口座';
   (function() {
