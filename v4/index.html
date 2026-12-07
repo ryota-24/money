@@ -61,8 +61,8 @@
   .quick-amt { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
   .quick-amt button { padding: 14px 4px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
   .quick-amt button:active { background: #dbeafe; }
-  .seg-row { display: flex; gap: 8px; margin: 8px 0; }
-  .seg-row button { flex: 1; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .seg-row { display: flex; gap: 8px; margin: 8px 0; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; } .seg-row::-webkit-scrollbar { display: none; }
+  .seg-row button { flex: 1 0 auto; white-space: nowrap; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; }
   .seg-row button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
   .hero-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
   .hero-dots { font-size: 9px; letter-spacing: 0.35em; color: rgba(255,255,255,0.45); }
@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 52</div>
+  <div class="ver-cursive" id="verTop">Version 53</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v52</p>
+      <p class="note" id="appVer">アプリ版 v53</p>
     </div>
     </div></div>
   </section>
@@ -302,7 +302,9 @@
       <div id="qeCatEditor" style="display:none">
         <label>項目（1行に1つ）</label>
         <textarea id="qeCatText" rows="6" style="width:100%;font-size:16px;padding:10px;border:1px solid #d1d5db;border-radius:10px"></textarea>
-        <button type="button" class="primary" id="qeCatSave">項目を保存する</button>
+        <label>金額ボタン（カンマ区切り）</label>
+        <input type="text" id="qeAmtText" placeholder="例：250, 500, 1000">
+        <button type="button" class="primary" id="qeCatSave">設定を保存する</button>
       </div>
     </div>
     <div class="card" id="thisMonthBillCard" style="display:none;border:2px solid #f59e0b">
@@ -900,13 +902,15 @@ $('qeCatEditToggle').addEventListener('click', function() {
   var ed = $('qeCatEditor');
   var open = ed.style.display === 'none';
   ed.style.display = open ? '' : 'none';
-  if (open) $('qeCatText').value = ((Array.isArray(S.quickCats) && S.quickCats.length) ? S.quickCats : ['交通費', '食費', '日用品', '外食', '旅行']).join('\n');
+  if (open) { $('qeAmtText').value = ((Array.isArray(S.quickAmts) && S.quickAmts.length) ? S.quickAmts : [200, 300, 500, 1000, 1500, 2000, 3000, 5000]).join(', '); $('qeCatText').value = ((Array.isArray(S.quickCats) && S.quickCats.length) ? S.quickCats : ['交通費', '食費', '日用品', '外食', '旅行']).join('\n'); }
 });
 $('qeCatSave').addEventListener('click', function() {
   var cats = $('qeCatText').value.split('\n').map(function(x) { return x.trim(); }).filter(Boolean);
   if (!cats.length) { alert('項目を1つ以上入力してください'); return; }
   S.quickCats = cats;
-  save(); renderQeCats();
+  var amts = $('qeAmtText').value.split(/[,、\s]+/).map(function(x) { return num(x); }).filter(function(x) { return x > 0; });
+  if (amts.length) S.quickAmts = amts;
+  save(); renderQeCats(); renderQeAmts();
   $('qeCatEditor').style.display = 'none';
   $('qeMsg').textContent = '項目を保存しました。';
 });
@@ -928,9 +932,17 @@ function quickExpense(amount) {
   $('qeMsg').textContent = qeCat + ' ' + yen(amount) + ' を記録しました（' + (qePay === 'card' ? 'カード・来月引き落とし' : '口座から差し引き') + '）';
   $('qeCustom').value = '';
 }
-$('qeAmounts').querySelectorAll('button').forEach(function(b) {
-  b.addEventListener('click', function() { quickExpense(num(b.dataset.qeamt)); });
-});
+function renderQeAmts() {
+  var amts = (Array.isArray(S.quickAmts) && S.quickAmts.length) ? S.quickAmts : [200, 300, 500, 1000, 1500, 2000, 3000, 5000];
+  var wrap = $('qeAmounts'); wrap.innerHTML = '';
+  amts.forEach(function(a) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = yen(a);
+    b.addEventListener('click', function() { quickExpense(num(a)); });
+    wrap.appendChild(b);
+  });
+}
+renderQeAmts();
 $('qeAdd').addEventListener('click', function() { quickExpense(num($('qeCustom').value)); });
 $('detailSheet').addEventListener('click', function(e) {
   if (e.target === this) this.classList.remove('on');
