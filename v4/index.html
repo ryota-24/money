@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 33</div>
+  <div class="ver-cursive" id="verTop">Version 34</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -200,7 +200,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v33</p>
+      <p class="note" id="appVer">アプリ版 v34</p>
     </div>
     </div></div>
   </section>
@@ -308,9 +308,8 @@
     </div>
     <div class="card">
       <h2 id="cardFormTitle">利用明細を追加</h2>
-      <label>カード名</label>
-      <input type="text" id="cardName" list="cardNameList" placeholder="例：メインカード">
-      <datalist id="cardNameList"></datalist>
+      <p class="note">カード：<b class="card-name-label">Olive Gold</b>（下の設定で変更できます）</p>
+      <input type="hidden" id="cardName"><datalist id="cardNameList"></datalist>
       <div class="form-row">
         <div><label>利用日</label><input type="date" id="cardDate"></div>
         <div><label>金額（円）</label><input type="number" id="cardAmount" inputmode="numeric" placeholder="0"></div>
@@ -325,14 +324,21 @@
     <div class="card">
       <h2>確定した請求額を入れる</h2>
       <p class="note">カード会社から確定した請求額が分かっている月は、ここに合計額を入れてください。そのカード・その引き落とし月の明細は「確定額に含まれる」扱いになり、二重に数えません。</p>
-      <label>カード名</label>
-      <input type="text" id="billCard" list="cardNameList" placeholder="例：メインカード">
+      <p class="note">カード：<b class="card-name-label">Olive Gold</b></p>
+      <input type="hidden" id="billCard">
       <div class="form-row">
         <div><label>引き落とし月</label><input type="month" id="billDebit"></div>
         <div><label>確定額（円）</label><input type="number" id="billAmount" inputmode="numeric" placeholder="0"></div>
       </div>
       <button class="primary" id="billSave">確定額を追加する</button>
       <div id="billList" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>カードの設定</h2>
+      <label>使うカード名</label>
+      <input type="text" id="cardNameSetting" placeholder="例：Olive Gold">
+      <button class="primary" id="cardNameSave">カード名を変更する</button>
+      <p class="note">明細・確定額・カード払いの固定費は、全部このカードで記録されます。</p>
     </div>
     <div class="card">
       <h2>未払いの明細</h2>
@@ -439,7 +445,7 @@
       </div>
       <div id="fixedCardWrap" style="display:none">
         <label>カード名</label>
-        <input type="text" id="fixedCard" list="cardNameList" placeholder="例：メインカード">
+        <p class="note">カード：<b class="card-name-label">Olive Gold</b></p><input type="hidden" id="fixedCard">
       </div>
       <button class="primary" id="fixedSave">追加する</button>
       <button class="ghost" id="fixedCancel" style="display:none">編集をやめる</button>
@@ -695,7 +701,10 @@ function cashEvents(days) {
       /* カード払い固定費は翌月の引き落としとして計上。確定額が入っている月は確定額を正とする */
       monthlyDates(27, null).forEach(function(d) {
         var dm = ymOf(d);
-        var covered = S.bills.some(function(b) { return !b.paid && b.debit === dm && b.card === x.card; });
+        var covered = S.bills.some(function(b) {
+          if (b.paid || b.debit !== dm || b.card !== x.card) return false;
+          return !(b.includedFixed && b.includedFixed[x.id] === false);
+        });
         if (!covered) add(d, -num(x.amount), x.name + '（カード）');
       });
     } else {
@@ -877,6 +886,12 @@ function renderHome() {
   renderHero();
   $('qBank').textContent = yen(bankTotal());
   $('qBankSub').textContent = S.accounts.length + '口座';
+  if (!S.cardName) S.cardName = 'Olive Gold';
+  document.querySelectorAll('.card-name-label').forEach(function(el) { el.textContent = S.cardName; });
+  $('cardName').value = S.cardName;
+  $('billCard').value = S.cardName;
+  $('fixedCard').value = S.cardName;
+  if (document.activeElement !== $('cardNameSetting')) $('cardNameSetting').value = S.cardName;
   (function() {
     var goal = 10000000, nw = Math.max(0, netWorth());
     var pct = Math.min(100, nw / goal * 100);
@@ -1168,8 +1183,39 @@ function renderCredit() {
     });
     bc.appendChild(bt); bc.appendChild(bd); row.appendChild(bc);
     bl.appendChild(row);
+    if (!b.paid) {
+      var cardFixed = S.fixed.filter(function(x) { return x.pay === 'card'; });
+      if (cardFixed.length) {
+        var wrap = document.createElement('div');
+        wrap.innerHTML = '<p class="note" style="margin:4px 0">この確定額に、カード払いの固定費は含まれていますか？（項目ごとに選べます）</p>';
+        cardFixed.forEach(function(x) {
+          var included = !(b.includedFixed && b.includedFixed[x.id] === false);
+          var line = document.createElement('div'); line.className = 'item';
+          line.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">' + yen(x.amount) + ' ／ ' + (included ? '確定額に含まれている' : '含まれていない（別に引かれます）') + '</div></div>';
+          var tg = document.createElement('button');
+          tg.className = 'small ' + (included ? 'blue' : '');
+          tg.textContent = included ? '含まれている' : '含まれていない';
+          tg.addEventListener('click', function() {
+            if (!b.includedFixed) b.includedFixed = {};
+            b.includedFixed[x.id] = !included;
+            save(); renderAll();
+          });
+          line.appendChild(tg);
+          wrap.appendChild(line);
+        });
+        bl.appendChild(wrap);
+      }
+    }
   });
 }
+$('cardNameSave').addEventListener('click', function() {
+  var name = $('cardNameSetting').value.trim();
+  if (!name) { alert('カード名を入力してください'); return; }
+  S.cardName = name;
+  S.fixed.forEach(function(x) { if (x.pay === 'card') x.card = name; });
+  save(); renderAll();
+  alert('カード名を「' + name + '」に変更しました');
+});
 $('billSave').addEventListener('click', function() {
   var card = $('billCard').value.trim(), amount = num($('billAmount').value), debit = $('billDebit').value || nextMonthStr();
   if (!card) { alert('カード名を入力してください'); return; }
