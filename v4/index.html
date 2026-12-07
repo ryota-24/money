@@ -152,7 +152,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v18</p>
+      <p class="note" id="appVer">アプリ版 v19</p>
     </div>
   </section>
 
@@ -301,21 +301,34 @@
         <div><div class="t-label">現在の残高</div><div class="t-sub" id="schTotals"></div></div>
         <div class="t-amt num" id="schBalance">—</div>
       </div>
+      <p class="note" id="schNext"></p>
     </div>
     <div class="card">
-      <h2>記録を追加</h2>
-      <label>項目名</label>
-      <input type="text" id="schName" placeholder="例：奨学金 返済">
+      <h2>返済の設定</h2>
       <div class="form-row">
-        <div><label>金額（円）</label><input type="number" id="schAmount" inputmode="numeric" placeholder="0"></div>
-        <div><label>日付</label><input type="date" id="schDate"></div>
+        <div><label>残高（円）</label><input type="number" id="schSetBalance" inputmode="numeric" placeholder="0"></div>
+        <div><label>月々の返済額（円）</label><input type="number" id="schSetMonthly" inputmode="numeric" placeholder="例：13731"></div>
       </div>
-      <label>区分</label>
-      <div class="seg" id="schKindSeg">
-        <button type="button" data-kind="in" class="on green">借入・積立（＋）</button>
-        <button type="button" data-kind="out">返済・支出（−）</button>
+      <div class="form-row">
+        <div><label>年利（％）</label><input type="number" id="schSetRate" inputmode="decimal" step="0.001" placeholder="例：0.369"></div>
+        <div><label>引き落とし日（毎月）</label><input type="number" id="schSetDay" inputmode="numeric" min="1" max="31" placeholder="27"></div>
       </div>
-      <button class="primary" id="schSave">追加する</button>
+      <div class="form-row">
+        <div><label>残り回数</label><input type="number" id="schSetRemaining" inputmode="numeric" placeholder="例：130"></div>
+        <div><label>引き落とし口座</label><select id="schSetAccount"></select></div>
+      </div>
+      <button class="primary" id="schSetSave">設定を保存する</button>
+      <p class="note">引き落とし日を過ぎてアプリを開くと、返済分が残高と引き落とし口座から自動で引かれます（利息を除いた分だけ残高が減ります）。</p>
+    </div>
+    <div class="card">
+      <h2>返済シミュレーション</h2>
+      <div id="schSimBase"></div>
+      <div class="form-row">
+        <div><label>毎月の追加返済（円）</label><input type="number" id="schSimExtra" inputmode="numeric" placeholder="例：10000"></div>
+        <div><label>一括繰上返済（円）</label><input type="number" id="schSimLump" inputmode="numeric" placeholder="例：300000"></div>
+      </div>
+      <button class="primary" id="schSimRun">シミュレーションする</button>
+      <div id="schSimResult" style="margin-top:10px"></div>
     </div>
     <div class="card">
       <h2>履歴</h2>
@@ -431,7 +444,11 @@ function sampleData() {
 
 /* ===== 状態 ===== */
 var S;
-function normalizeState() { if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.incomes)) S.incomes = []; if (typeof S.reserve !== 'number') S.reserve = 0; }
+function normalizeState() { if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.incomes)) S.incomes = []; if (typeof S.reserve !== 'number') S.reserve = 0;
+  if (!S.scholar || typeof S.scholar !== 'object') {
+    S.scholar = { balance: S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0),
+      monthly: 0, rate: 0, day: 27, accountId: '', remaining: 0, lastApplied: ymOf(new Date()) };
+  } }
 function load() {
   try {
     var raw = localStorage.getItem(KEY);
@@ -462,7 +479,44 @@ function creditUnpaidCount() {
 function creditThisMonth() { var t = ymOf(new Date()); return S.cards.filter(function(x) { return (x.date || '').slice(0, 7) === t; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
 function nisaTotal() { return S.nisa.reduce(function(a, x) { return a + num(x.value); }, 0); }
 function nisaPrincipal() { return S.nisa.reduce(function(a, x) { return a + num(x.principal); }, 0); }
-function schBalance() { return S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0); }
+function schBalance() { return S.scholar ? num(S.scholar.balance) : 0; }
+function schMonthly() { return (S.scholar && num(S.scholar.balance) > 0) ? num(S.scholar.monthly) : 0; }
+function amortize(balance, monthly, ratePct) {
+  var bal = balance, months = 0, interest = 0, total = 0;
+  if (bal <= 0 || monthly <= 0) return null;
+  while (bal > 0 && months < 1200) {
+    var i = bal * (ratePct / 100) / 12;
+    var pay = Math.min(monthly, bal + i);
+    if (pay <= i) return null;
+    interest += i; total += pay; bal -= (pay - i); months++;
+  }
+  return { months: months, interest: Math.round(interest), total: Math.round(total) };
+}
+function applyScholarPayments() {
+  var sc = S.scholar;
+  if (!sc || num(sc.balance) <= 0 || num(sc.monthly) <= 0) return;
+  var now = new Date();
+  var guard = 0;
+  while (guard++ < 24) {
+    var last = sc.lastApplied || ymOf(now);
+    var parts = last.split('-').map(Number);
+    var next = new Date(parts[0], parts[1], Math.min(num(sc.day) || 27, 28));
+    if (next > now || num(sc.balance) <= 0) break;
+    var interest = num(sc.balance) * (num(sc.rate) / 100) / 12;
+    var pay = Math.min(num(sc.monthly), num(sc.balance) + interest);
+    var principal = pay - interest;
+    sc.balance = Math.max(0, Math.round(num(sc.balance) - principal));
+    if (num(sc.remaining) > 0) sc.remaining = num(sc.remaining) - 1;
+    var acc = null;
+    S.accounts.forEach(function(a) { if (a.id === sc.accountId) acc = a; });
+    if (!acc) acc = S.accounts[0] || null;
+    if (acc) acc.balance = num(acc.balance) - Math.round(pay);
+    S.sch.push({ id: uid(), name: '奨学金 返済（自動）', amount: Math.round(pay),
+      date: ymOf(next) + '-' + pad(next.getDate()), kind: 'out' });
+    sc.lastApplied = ymOf(next);
+  }
+  save();
+}
 function incomeTotal() { return S.incomes.filter(function(x) { return x.freq !== 'bonus'; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
 function incomeAnnualTotal() {
   return S.incomes.reduce(function(a, x) {
@@ -529,7 +583,7 @@ document.querySelectorAll('[data-goto]').forEach(function(b) { b.addEventListene
 
 /* ===== ホーム ===== */
 var heroIdx = 0;
-function paidBalance() { return bankTotal() - creditUnpaid() - fixedTotal(); }
+function paidBalance() { return bankTotal() - creditUnpaid() - fixedTotal() - schMonthly(); }
 function spendable() { return paidBalance() - num(S.reserve); }
 function nextIncomeLabel() {
   var now = new Date(), best = null;
@@ -549,7 +603,7 @@ function nextIncomeLabel() {
 function heroItems() {
   return [
     { label: '今、使っていいお金', value: spendable(),
-      formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) + ' － 残しておく分 ' + yen(num(S.reserve)) + (nextIncomeLabel() ? ' ／ ' + nextIncomeLabel() : '') },
+      formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) + ' － 奨学金返済 ' + yen(schMonthly()) + ' － 残しておく分 ' + yen(num(S.reserve)) + (nextIncomeLabel() ? ' ／ ' + nextIncomeLabel() : '') },
     { label: '支払いを引いた口座残高', value: paidBalance(),
       formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) },
     { label: '純資産', value: netWorth(),
@@ -586,7 +640,7 @@ function renderHome() {
   var pl = nisaTotal() - nisaPrincipal();
   $('qNisaSub').textContent = '損益 ' + (pl >= 0 ? '+' : '−') + yen(Math.abs(pl));
   $('qSch').textContent = yen(schBalance());
-  $('qSchSub').textContent = '返済・支出の記録 ' + S.sch.filter(function(x) { return x.kind === 'out'; }).length + '件';
+  $('qSchSub').textContent = schMonthly() > 0 ? ('月返済 ' + yen(schMonthly()) + (num(S.scholar.remaining) > 0 ? ' ／ 残り' + num(S.scholar.remaining) + '回' : '')) : '返済設定は奨学金タブで';
   $('qFixed').textContent = yen(fixedTotal());
   $('qFixedSub').textContent = S.fixed.length + '件 ／ 年間 ' + yen(fixedTotal() * 12);
   $('qIncome').textContent = yen(incomeTotal());
@@ -921,31 +975,48 @@ $('nisaSave').addEventListener('click', function() {
 $('nisaCancel').addEventListener('click', resetNisaForm);
 
 /* ===== 奨学金 ===== */
-var schKind = 'in';
-document.querySelectorAll('#schKindSeg button').forEach(function(b) {
-  b.addEventListener('click', function() {
-    schKind = b.dataset.kind;
-    document.querySelectorAll('#schKindSeg button').forEach(function(y) {
-      y.classList.toggle('on', y === b);
-      y.classList.toggle('green', y === b && schKind === 'in');
-      y.classList.toggle('red', y === b && schKind === 'out');
-    });
-  });
-});
+function schAccount() {
+  var found = null;
+  S.accounts.forEach(function(a) { if (a.id === S.scholar.accountId) found = a; });
+  return found || S.accounts[0] || null;
+}
 function renderSch() {
+  var sc = S.scholar;
   $('schBalance').textContent = yen(schBalance());
-  var tin = S.sch.filter(function(x) { return x.kind === 'in'; }).reduce(function(a, x) { return a + num(x.amount); }, 0);
-  var tout = S.sch.filter(function(x) { return x.kind === 'out'; }).reduce(function(a, x) { return a + num(x.amount); }, 0);
-  $('schTotals').textContent = '累計（＋）' + yen(tin) + ' ／ 累計（−）' + yen(tout);
+  var sim = amortize(num(sc.balance), num(sc.monthly), num(sc.rate));
+  $('schTotals').textContent = num(sc.monthly) > 0
+    ? ('月返済 ' + yen(sc.monthly) + (num(sc.remaining) > 0 ? ' ／ 残り' + num(sc.remaining) + '回' : '') + ' ／ 年利' + num(sc.rate) + '%')
+    : '返済の設定を入力してください';
+  if (sim) {
+    var end = new Date(); end.setMonth(end.getMonth() + sim.months);
+    $('schNext').textContent = 'このまま返済すると ' + end.getFullYear() + '年' + (end.getMonth() + 1) + '月ごろ完済（あと' + sim.months + '回）。総支払額 ' + yen(sim.total) + '、うち利息 ' + yen(sim.interest) + '。';
+    $('schSimBase').innerHTML = '<p class="note">通常返済：完済まで' + sim.months + '回 ／ 総支払額 ' + yen(sim.total) + ' ／ 利息合計 ' + yen(sim.interest) + '</p>';
+  } else {
+    $('schNext').textContent = '';
+    $('schSimBase').innerHTML = '<p class="note">残高・月返済額・年利を設定するとシミュレーションできます。</p>';
+  }
+  var sel = $('schSetAccount');
+  sel.innerHTML = S.accounts.map(function(a) {
+    return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>';
+  }).join('') || '<option value="">（口座がありません）</option>';
+  var acc = schAccount();
+  if (acc) sel.value = acc.id;
+  if (document.activeElement && document.activeElement.id.indexOf('schSet') !== 0) {
+    $('schSetBalance').value = num(sc.balance) || '';
+    $('schSetMonthly').value = num(sc.monthly) || '';
+    $('schSetRate').value = num(sc.rate) || '';
+    $('schSetDay').value = num(sc.day) || 27;
+    $('schSetRemaining').value = num(sc.remaining) || '';
+  }
   var list = $('schList'); list.innerHTML = '';
-  if (!S.sch.length) list.innerHTML = '<div class="empty">記録はまだありません。</div>';
+  if (!S.sch.length) list.innerHTML = '<div class="empty">履歴はまだありません。</div>';
   S.sch.slice().sort(function(a, b) { return a.date < b.date ? 1 : -1; }).forEach(function(x) {
     var row = document.createElement('div'); row.className = 'item';
-    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">' + esc(x.date) + ' ／ ' + (x.kind === 'in' ? '借入・積立' : '返済・支出') + '</div></div>' +
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">' + esc(x.date) + ' ／ ' + (x.kind === 'in' ? '借入・残高' : '返済') + '</div></div>' +
       '<div class="amt num ' + (x.kind === 'in' ? 'pos' : 'neg') + '">' + (x.kind === 'in' ? '+' : '−') + yen(x.amount) + '</div>';
     var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
     bd.addEventListener('click', function() {
-      if (!confirm('この記録を削除しますか？')) return;
+      if (!confirm('この履歴を削除しますか？（残高は変わりません）')) return;
       S.sch = S.sch.filter(function(y) { return y.id !== x.id; });
       save(); renderAll();
     });
@@ -953,13 +1024,32 @@ function renderSch() {
     list.appendChild(row);
   });
 }
-$('schSave').addEventListener('click', function() {
-  var name = $('schName').value.trim(), amount = num($('schAmount').value);
-  if (!name) { alert('項目名を入力してください'); return; }
-  if (amount <= 0) { alert('金額を入力してください'); return; }
-  S.sch.push({ id: uid(), name: name, amount: amount, date: $('schDate').value || todayStr(), kind: schKind });
-  $('schName').value = ''; $('schAmount').value = '';
+$('schSetSave').addEventListener('click', function() {
+  var sc = S.scholar;
+  sc.balance = Math.max(0, num($('schSetBalance').value));
+  sc.monthly = Math.max(0, num($('schSetMonthly').value));
+  sc.rate = Math.max(0, parseFloat($('schSetRate').value) || 0);
+  var day = num($('schSetDay').value);
+  if (day < 1 || day > 31) { alert('引き落とし日は1〜31で入力してください'); return; }
+  sc.day = day;
+  sc.remaining = Math.max(0, num($('schSetRemaining').value));
+  sc.accountId = $('schSetAccount').value || '';
+  if (!sc.lastApplied) sc.lastApplied = ymOf(new Date());
   save(); renderAll();
+  alert('奨学金の設定を保存しました');
+});
+$('schSimRun').addEventListener('click', function() {
+  var sc = S.scholar;
+  var base = amortize(num(sc.balance), num(sc.monthly), num(sc.rate));
+  if (!base) { alert('先に残高・月返済額・年利を設定してください'); return; }
+  var extra = Math.max(0, num($('schSimExtra').value));
+  var lump = Math.max(0, num($('schSimLump').value));
+  var sim = amortize(Math.max(0, num(sc.balance) - lump), num(sc.monthly) + extra, num(sc.rate));
+  if (!sim) { $('schSimResult').innerHTML = '<p class="note">その条件では完済できません。</p>'; return; }
+  var end = new Date(); end.setMonth(end.getMonth() + sim.months);
+  $('schSimResult').innerHTML =
+    '<p class="note">繰上後：完済まで' + sim.months + '回（' + end.getFullYear() + '年' + (end.getMonth() + 1) + '月ごろ）／ ' +
+    (base.months - sim.months) + '回短縮 ／ 利息 ' + yen(sim.interest) + '（' + yen(base.interest - sim.interest) + '削減）／ 総支払額 ' + yen(sim.total + lump) + '</p>';
 });
 
 /* ===== 固定費 ===== */
@@ -1052,11 +1142,22 @@ $('importFile').addEventListener('change', function() {
         return;
       }
       /* 奨学金だけのJSON（{"sch":[...]}）は奨学金部分だけを置き換える */
+      if (d && d.scholar && typeof d.scholar === 'object' && !Array.isArray(d.accounts)) {
+        if (!confirm('奨学金の設定と残高を読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
+        S.scholar = { balance: num(d.scholar.balance), monthly: num(d.scholar.monthly), rate: parseFloat(d.scholar.rate) || 0,
+          day: num(d.scholar.day) || 27, accountId: d.scholar.accountId || '', remaining: num(d.scholar.remaining),
+          lastApplied: d.scholar.lastApplied || ymOf(new Date()) };
+        if (Array.isArray(d.sch)) S.sch = d.sch;
+        save(); renderAll();
+        alert('奨学金を取り込みました');
+        return;
+      }
       if (d && Array.isArray(d.sch) && !Array.isArray(d.accounts)) {
         if (!confirm('奨学金の記録だけを読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
         S.sch = d.sch.map(function(x) {
           return { id: x.id || uid(), name: x.name || '', amount: num(x.amount), date: x.date || todayStr(), kind: x.kind === 'out' ? 'out' : 'in' };
         });
+        S.scholar.balance = S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0);
         save(); renderAll();
         alert('奨学金を取り込みました');
         return;
@@ -1079,11 +1180,12 @@ $('btnReset').addEventListener('click', function() {
 function renderAll() { renderHome(); renderBank(); renderIncome(); renderCredit(); renderNisa(); renderSch(); renderFixed(); }
 load();
 migrateFromV3();
+normalizeState();
+applyScholarPayments();
 $('todayLabel').textContent = todayStr().replace(/-/g, '/');
 $('cardDate').value = todayStr();
 $('cardDebit').value = nextMonthStr();
 $('billDebit').value = nextMonthStr();
-$('schDate').value = todayStr();
 renderAll();
 
 if ('serviceWorker' in navigator) {
