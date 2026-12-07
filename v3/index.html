@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 40</div>
+  <div class="ver-cursive" id="verTop">Version 41</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -204,7 +204,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v40</p>
+      <p class="note" id="appVer">アプリ版 v41</p>
     </div>
     </div></div>
   </section>
@@ -296,6 +296,14 @@
         <div><label>&nbsp;</label><button type="button" class="primary" id="qeAdd">この金額で記録</button></div>
       </div>
       <p class="note" id="qeMsg">交通費なら金額ボタンを押すだけ。カード払いは来月引き落としに、現金・口座は口座残高から引かれます。</p>
+    </div>
+    <div class="card" id="thisMonthBillCard" style="display:none;border:2px solid #f59e0b">
+      <h2 id="thisMonthBillTitle">今月のクレカ引き落としが未入力です</h2>
+      <p class="note">今月27日引き落とし分が入っていないため、「結果的に残るお金」から引かれていません。確定額を入れてください。</p>
+      <div class="form-row">
+        <div><label>今月引き落としの確定額（円）</label><input type="number" id="thisMonthBillAmount" inputmode="numeric" placeholder="0"></div>
+        <div><label>&nbsp;</label><button class="primary" id="thisMonthBillSave">入れる</button></div>
+      </div>
     </div>
     <div class="card">
       <div class="total-banner">
@@ -881,6 +889,15 @@ function renderHome() {
     html += '<div class="item"><div class="grow"><div class="name"><b>' + (c.horizon.getMonth() + 1) + '月末に残る見込み</b></div></div><div class="amt num"><b>' + yen(c.value) + '</b></div></div>';
     $('calcBreakdown').innerHTML = html;
   })();
+  (function() {
+    var now = new Date();
+    var ym = ymOf(now);
+    var has = S.bills.some(function(b) { return b.debit === ym; }) ||
+              S.cards.some(function(x) { return x.debit === ym && !x.paid; });
+    var show = !has && now.getDate() <= 27;
+    $('thisMonthBillCard').style.display = show ? '' : 'none';
+    if (show) $('thisMonthBillTitle').textContent = (now.getMonth() + 1) + '月のクレカ引き落とし（' + (now.getMonth() + 1) + '/27）が未入力です';
+  })();
   if (!S.cardName) S.cardName = 'Olive Gold';
   document.querySelectorAll('.card-name-label').forEach(function(el) { el.textContent = S.cardName; });
   $('cardName').value = S.cardName;
@@ -1193,6 +1210,14 @@ function renderCredit() {
     }
   });
 }
+$('thisMonthBillSave').addEventListener('click', function() {
+  var amount = num($('thisMonthBillAmount').value);
+  if (amount <= 0) { alert('確定額を入力してください'); return; }
+  S.bills.push({ id: uid(), card: S.cardName || 'Olive Gold', debit: ymOf(new Date()), amount: amount, paid: false });
+  $('thisMonthBillAmount').value = '';
+  save(); renderAll();
+  alert('今月引き落とし分を入れました。「結果的に残るお金」から引かれます');
+});
 $('cardNameSave').addEventListener('click', function() {
   var name = $('cardNameSetting').value.trim();
   if (!name) { alert('カード名を入力してください'); return; }
