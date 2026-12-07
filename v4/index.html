@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 54</div>
+  <div class="ver-cursive" id="verTop">Version 55</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v54</p>
+      <p class="note" id="appVer">アプリ版 v55</p>
     </div>
     </div></div>
   </section>
@@ -583,12 +583,23 @@ function load() {
     var raw = localStorage.getItem(KEY);
     if (raw) { S = JSON.parse(raw); normalizeState(); return; }
   } catch (e) {
-    try { var bad = localStorage.getItem(KEY); if (bad) localStorage.setItem(KEY + '-backup', bad); } catch (e2) {}
+    try {
+      var bad = localStorage.getItem(KEY);
+      if (bad) localStorage.setItem(KEY + '-backup', bad);
+      var prevRaw = localStorage.getItem(KEY + '-prev');
+      if (prevRaw) { S = JSON.parse(prevRaw); normalizeState(); save(); return; }
+    } catch (e2) {}
   }
   S = sampleData();
   save();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() {
+  try {
+    var prev = localStorage.getItem(KEY);
+    if (prev) { try { JSON.parse(prev); localStorage.setItem(KEY + '-prev', prev); } catch (e) {} }
+    localStorage.setItem(KEY, JSON.stringify(S));
+  } catch (e) {}
+}
 
 /* ===== 集計 ===== */
 function bankTotal() { return S.accounts.reduce(function(a, x) { return a + num(x.balance); }, 0); }
