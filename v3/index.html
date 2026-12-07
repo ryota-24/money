@@ -41,6 +41,15 @@
   .hero-sheet .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; margin-bottom: 0; }
   .hero-sheet .hero .net { font-size: 46px; }
   .sheet-hint { text-align: center; color: var(--muted); font-size: 11px; margin: -6px 0 14px; letter-spacing: 0.1em; }
+  .detail-sheet { position: fixed; inset: 0; background: rgba(15,23,42,0.45); z-index: 60; display: none; }
+  .detail-sheet.on { display: block; }
+  .detail-inner { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88dvh; overflow-y: auto; background: var(--bg, #f4f6fb); border-radius: 22px 22px 0 0; padding: 18px 14px 28px; max-width: 640px; margin: 0 auto; }
+  .detail-close { width: 100%; padding: 13px; border: none; border-radius: 12px; background: #2563eb; color: #fff; font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; margin-bottom: 14px; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+  .preset { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 13px; font-size: 13px; font-family: inherit; cursor: pointer; }
+  .preset:active { background: #dbeafe; }
+  input, select { min-height: 48px; }
+  button.primary { padding: 15px; font-size: 16px; }
   .hero-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
   .hero-dots { font-size: 9px; letter-spacing: 0.35em; color: rgba(255,255,255,0.45); }
   .hero-dots .on { color: #fff; }
@@ -131,7 +140,9 @@
       <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで表示を切り替え</span></div>
     </div>
     </div>
-    <div class="sheet-hint">↓ スクロールで内訳</div>
+    <div class="sheet-hint">長押しで内訳を表示</div>
+    <div class="detail-sheet" id="detailSheet"><div class="detail-inner">
+    <button class="detail-close" id="detailClose">閉じる</button>
     <div class="quick">
       <button data-goto="bank"><div class="q-label">口座預金 <span class="arrow">›</span></div><div class="q-amt" id="qBank">—</div><div class="q-sub" id="qBankSub"></div></button>
       <button data-goto="credit"><div class="q-label">クレジット未払い <span class="arrow">›</span></div><div class="q-amt" id="qCredit">—</div><div class="q-sub" id="qCreditSub"></div></button>
@@ -159,8 +170,9 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v21</p>
+      <p class="note" id="appVer">アプリ版 v23</p>
     </div>
+    </div></div>
   </section>
 
   <!-- ===== 口座預金 ===== -->
@@ -180,7 +192,7 @@
     <div class="card">
       <h2 id="bankFormTitle">口座を追加</h2>
       <label>口座名</label>
-      <input type="text" id="bankName" placeholder="例：メインバンク">
+      <input type="text" id="bankName" placeholder="例：メインバンク"><div class="preset-row"><button type="button" class="preset" data-preset-for="bankName" data-preset="メインバンク">メインバンク</button><button type="button" class="preset" data-preset-for="bankName" data-preset="貯蓄用口座">貯蓄用口座</button><button type="button" class="preset" data-preset-for="bankName" data-preset="ネット銀行">ネット銀行</button><button type="button" class="preset" data-preset-for="bankName" data-preset="財布の中">財布の中</button></div>
       <label>残高（円）</label>
       <input type="number" id="bankBalance" inputmode="numeric" placeholder="0">
       <button class="primary" id="bankSave">追加する</button>
@@ -199,7 +211,7 @@
     <div class="card">
       <h2 id="incomeFormTitle">給与・定期収入を追加</h2>
       <label>収入名</label>
-      <input type="text" id="incomeName" placeholder="例：給与">
+      <input type="text" id="incomeName" placeholder="例：給与"><div class="preset-row"><button type="button" class="preset" data-preset-for="incomeName" data-preset="給与">給与</button><button type="button" class="preset" data-preset-for="incomeName" data-preset="ボーナス">ボーナス</button><button type="button" class="preset" data-preset-for="incomeName" data-preset="副業">副業</button></div>
       <div class="form-row">
         <div><label>金額（円）</label><input type="number" id="incomeAmount" inputmode="numeric" placeholder="0"></div>
         <div><label>入金日（毎月）</label><select id="incomeDay" class="day-select"></select></div>
@@ -246,7 +258,7 @@
         <div><label>金額（円）</label><input type="number" id="cardAmount" inputmode="numeric" placeholder="0"></div>
       </div>
       <label>用途（メモ）</label>
-      <input type="text" id="cardMemo" placeholder="例：スーパー">
+      <input type="text" id="cardMemo" placeholder="例：スーパー"><div class="preset-row"><button type="button" class="preset" data-preset-for="cardMemo" data-preset="スーパー">スーパー</button><button type="button" class="preset" data-preset-for="cardMemo" data-preset="コンビニ">コンビニ</button><button type="button" class="preset" data-preset-for="cardMemo" data-preset="ガソリン">ガソリン</button><button type="button" class="preset" data-preset-for="cardMemo" data-preset="外食">外食</button><button type="button" class="preset" data-preset-for="cardMemo" data-preset="日用品">日用品</button><button type="button" class="preset" data-preset-for="cardMemo" data-preset="交通">交通</button><button type="button" class="preset" data-preset-for="cardMemo" data-preset="医療">医療</button><button type="button" class="preset" data-preset-for="cardMemo" data-preset="旅行">旅行</button><button type="button" class="preset" data-preset-for="cardMemo" data-preset="ネット通販">ネット通販</button></div>
       <label>引き落とし月</label>
       <input type="month" id="cardDebit">
       <button class="primary" id="cardSave">追加する</button>
@@ -285,7 +297,7 @@
     <div class="card">
       <h2 id="nisaFormTitle">銘柄を追加</h2>
       <label>銘柄名</label>
-      <input type="text" id="nisaName" placeholder="例：全世界株式インデックス">
+      <input type="text" id="nisaName" placeholder="例：全世界株式インデックス"><div class="preset-row"><button type="button" class="preset" data-preset-for="nisaName" data-preset="eMAXIS Slim 全世界株式（オール・カントリー）">eMAXIS Slim 全世界株式（オール・カントリー）</button><button type="button" class="preset" data-preset-for="nisaName" data-preset="eMAXIS Slim 米国株式（S&P500）">eMAXIS Slim 米国株式（S&P500）</button><button type="button" class="preset" data-preset-for="nisaName" data-preset="SBI NASDAQ100インデックス・ファンド">SBI NASDAQ100インデックス・ファンド</button></div>
       <label>投資枠</label>
       <div class="seg" id="nisaFrameSeg">
         <button type="button" data-frame="つみたて" class="on">つみたて投資枠</button>
@@ -357,7 +369,7 @@
     <div class="card">
       <h2 id="fixedFormTitle">固定費を追加</h2>
       <label>項目名</label>
-      <input type="text" id="fixedName" placeholder="例：家賃">
+      <input type="text" id="fixedName" placeholder="例：家賃"><div class="preset-row"><button type="button" class="preset" data-preset-for="fixedName" data-preset="家賃">家賃</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="電気">電気</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="ガス">ガス</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="水道">水道</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="通信費">通信費</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="保険">保険</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="サブスク">サブスク</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="ジム">ジム</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="駐車場">駐車場</button><button type="button" class="preset" data-preset-for="fixedName" data-preset="オルカン積立">オルカン積立</button></div>
       <div class="form-row">
         <div><label>金額（円）</label><input type="number" id="fixedAmount" inputmode="numeric" placeholder="0"></div>
         <div><label>引き落とし日（毎月）</label><select id="fixedDay" class="day-select"></select></div>
@@ -677,10 +689,15 @@ function spendableCalc() {
     : new Date(now.getFullYear(), now.getMonth() + 2, 0);
   var out = 0;
   ev.forEach(function(e) { if (e.amount < 0 && e.date <= horizon) out += -e.amount; });
+  /* 次の入金日に複数入る場合（給与＋ボーナス等）は、その日の合計を数える */
+  var nextInAmount = 0, nextInLabels = [];
+  if (nextIn) ev.forEach(function(e) {
+    if (e.amount > 0 && e.date.getTime() === nextIn.date.getTime()) { nextInAmount += e.amount; nextInLabels.push(e.label); }
+  });
   var days = Math.max(0, Math.round((horizon - now) / 86400000));
   var living = num(S.dailyBudget) * days;
-  var value = bankTotal() + (nextIn ? nextIn.amount : 0) - out - num(S.reserve) - living;
-  return { value: value, nextIn: nextIn, out: out, horizon: horizon, living: living };
+  var value = bankTotal() + nextInAmount - out - num(S.reserve) - living;
+  return { value: value, nextIn: nextIn, nextInAmount: nextInAmount, nextInLabels: nextInLabels, out: out, horizon: horizon, living: living };
 }
 function spendable() { return spendableCalc().value; }
 function nextIncomeLabel() {
@@ -704,7 +721,7 @@ function heroItems() {
       formula: (function() {
         var c = spendableCalc();
         return '口座 ' + yen(bankTotal()) +
-          (c.nextIn ? ' ＋ 次の入金 ' + yen(c.nextIn.amount) + '（' + (c.nextIn.date.getMonth() + 1) + '/' + c.nextIn.date.getDate() + ' ' + c.nextIn.label + '）' : '') +
+          (c.nextIn ? ' ＋ 次の入金 ' + yen(c.nextInAmount) + '（' + (c.nextIn.date.getMonth() + 1) + '/' + c.nextIn.date.getDate() + ' ' + c.nextInLabels.join('＋') + '）' : '') +
           ' － ' + (c.horizon.getMonth() + 1) + '月末までの確定支払い ' + yen(c.out) +
           ' － 残しておく分 ' + yen(num(S.reserve)) +
           (c.living > 0 ? ' － 生活費予算 ' + yen(c.living) : '');
@@ -731,9 +748,39 @@ function renderHero() {
     return '<span class="' + (i === heroIdx ? 'on' : '') + '">●</span>';
   }).join('');
 }
+var heroLongPressed = false, heroTimer = null;
+$('heroCard').addEventListener('pointerdown', function() {
+  heroLongPressed = false;
+  heroTimer = setTimeout(function() {
+    heroLongPressed = true;
+    $('detailSheet').classList.add('on');
+  }, 450);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(function(ev) {
+  $('heroCard').addEventListener(ev, function() { clearTimeout(heroTimer); });
+});
+$('heroCard').addEventListener('contextmenu', function(e) { e.preventDefault(); });
 $('heroCard').addEventListener('click', function() {
+  if (heroLongPressed) { heroLongPressed = false; return; }
   heroIdx = (heroIdx + 1) % heroItems().length;
   renderHero();
+});
+$('detailClose').addEventListener('click', function() { $('detailSheet').classList.remove('on'); });
+$('detailSheet').addEventListener('click', function(e) {
+  if (e.target === this) this.classList.remove('on');
+});
+document.querySelectorAll('[data-goto]').forEach(function(b) {
+  b.addEventListener('click', function() { $('detailSheet').classList.remove('on'); });
+});
+document.addEventListener('click', function(e) {
+  var t = e.target.closest ? e.target.closest('[data-preset]') : null;
+  if (!t) return;
+  var input = $(t.dataset.presetFor);
+  if (!input) return;
+  input.value = t.dataset.preset;
+  var form = input.closest('.card');
+  var amt = form ? form.querySelector('input[type="number"]') : null;
+  if (amt) amt.focus();
 });
 function renderHome() {
   renderHero();
@@ -1032,7 +1079,12 @@ $('billSave').addEventListener('click', function() {
 function resetCardForm() {
   editCardId = null;
   $('cardName').value = ''; $('cardMemo').value = ''; $('cardAmount').value = '';
-  $('cardDate').value = todayStr(); $('cardDebit').value = nextMonthStr();
+  $('cardDate').value = todayStr();
+$('cardDate').addEventListener('change', function() {
+  var p = (this.value || todayStr()).split('-').map(Number);
+  var nx = new Date(p[0], p[1], 1);
+  $('cardDebit').value = ymOf(nx);
+}); $('cardDebit').value = nextMonthStr();
   $('cardFormTitle').textContent = '利用明細を追加'; $('cardSave').textContent = '追加する'; $('cardCancel').style.display = 'none';
 }
 $('cardSave').addEventListener('click', function() {
@@ -1266,6 +1318,20 @@ $('importFile').addEventListener('change', function() {
   reader.onload = function() {
     try {
       var d = JSON.parse(reader.result);
+      /* NISA＋奨学金の合体JSONは、両方を一度に置き換える */
+      if (d && Array.isArray(d.nisa) && d.scholar && typeof d.scholar === 'object' && !Array.isArray(d.accounts)) {
+        if (!confirm('NISAの保有銘柄と奨学金の設定・残高を、読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
+        S.nisa = d.nisa.map(function(x) {
+          return { id: x.id || uid(), name: x.name || '', frame: x.frame || 'つみたて', principal: num(x.principal), value: num(x.value) };
+        });
+        S.scholar = { balance: num(d.scholar.balance), monthly: num(d.scholar.monthly), rate: parseFloat(d.scholar.rate) || 0,
+          day: num(d.scholar.day) || 27, accountId: d.scholar.accountId || '', remaining: num(d.scholar.remaining),
+          lastApplied: d.scholar.lastApplied || ymOf(new Date()) };
+        if (Array.isArray(d.sch)) S.sch = d.sch;
+        save(); renderAll();
+        alert('NISAと奨学金を取り込みました');
+        return;
+      }
       /* NISAだけのJSON（{"nisa":[...]}）はNISA部分だけを置き換える */
       if (d && Array.isArray(d.nisa) && !Array.isArray(d.accounts)) {
         if (!confirm('NISAの保有銘柄だけを読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
