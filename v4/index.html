@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 42</div>
+  <div class="ver-cursive" id="verTop">Version 44</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v42</p>
+      <p class="note" id="appVer">アプリ版 v44</p>
     </div>
     </div></div>
   </section>
@@ -277,6 +277,7 @@
         <button type="button" data-qecat="食費">食費</button>
         <button type="button" data-qecat="日用品">日用品</button>
         <button type="button" data-qecat="外食">外食</button>
+        <button type="button" data-qecat="旅行">旅行</button>
       </div>
       <div class="seg-row" id="qePay">
         <button type="button" data-qepay="card" class="on">カード</button>
@@ -300,7 +301,7 @@
     </div>
     <div class="card" id="thisMonthBillCard" style="display:none;border:2px solid #f59e0b">
       <h2 id="thisMonthBillTitle">今月のクレカ引き落としが未入力です</h2>
-      <p class="note">今月27日引き落とし分が入っていないため、「結果的に残るお金」から引かれていません。確定額を入れてください。</p>
+      <p class="note">今月26日引き落とし分（土日は翌営業日）が入っていないため、「結果的に残るお金」から引かれていません。確定額を入れてください。</p>
       <div class="form-row">
         <div><label>今月引き落としの確定額（円）</label><input type="number" id="thisMonthBillAmount" inputmode="numeric" placeholder="0"></div>
         <div><label>&nbsp;</label><button class="primary" id="thisMonthBillSave">入れる</button></div>
@@ -683,6 +684,12 @@ document.querySelectorAll('[data-goto]').forEach(function(b) { b.addEventListene
 /* ===== ホーム ===== */
 var heroIdx = 0;
 function paidBalance() { return bankTotal() - creditUnpaid() - fixedTotal() - schMonthly(); }
+/* Olive Gold（クレジットモード）は月末締め・翌月26日引き落とし。土日は翌営業日 */
+function cardDebitDate(year, monthIdx) {
+  var d = new Date(year, monthIdx, 26);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  return d;
+}
 function cashEvents(days) {
   var now = new Date(); now.setHours(0, 0, 0, 0);
   var end = new Date(now); end.setDate(end.getDate() + days);
@@ -706,7 +713,7 @@ function cashEvents(days) {
   S.fixed.forEach(function(x) {
     if (x.pay === 'card') {
       /* カード払い固定費は翌月の引き落としとして計上。確定額が入っている月は確定額を正とする */
-      monthlyDates(27, null).forEach(function(d) {
+      [0,1,2,3,4].map(function(k) { return cardDebitDate(now.getFullYear(), now.getMonth() + k); }).forEach(function(d) {
         var dm = ymOf(d);
         var covered = S.bills.some(function(b) {
           if (b.paid || b.debit !== dm || b.card !== x.card) return false;
@@ -721,7 +728,7 @@ function cashEvents(days) {
   function debitDate(ym) {
     var p = (ym || '').split('-').map(Number);
     if (!p[0]) return now;
-    var d = new Date(p[0], p[1] - 1, 27);
+    var d = cardDebitDate(p[0], p[1] - 1);
     return d < now ? now : d;
   }
   S.bills.filter(function(b) { return !b.paid; }).forEach(function(b) {
@@ -895,11 +902,14 @@ function renderHome() {
     var ym = ymOf(now);
     var has = S.bills.some(function(b) { return b.debit === ym; }) ||
               S.cards.some(function(x) { return x.debit === ym && !x.paid; });
-    var show = !has && now.getDate() <= 27;
+    var debit = cardDebitDate(now.getFullYear(), now.getMonth());
+    var show = !has && now <= debit;
     $('thisMonthBillCard').style.display = show ? '' : 'none';
-    if (show) $('thisMonthBillTitle').textContent = (now.getMonth() + 1) + '月のクレカ引き落とし（' + (now.getMonth() + 1) + '/27）が未入力です';
+    if (show) $('thisMonthBillTitle').textContent = (now.getMonth() + 1) + '月のクレカ引き落とし（' + (debit.getMonth() + 1) + '/' + debit.getDate() + '）が未入力です';
   })();
   if (!S.cardName) S.cardName = 'Olive Gold';
+  S.bills.forEach(function(b) { b.card = S.cardName; });
+  S.cards.forEach(function(x) { x.card = S.cardName; });
   document.querySelectorAll('.card-name-label').forEach(function(el) { el.textContent = S.cardName; });
   $('cardName').value = S.cardName;
   $('billCard').value = S.cardName;
