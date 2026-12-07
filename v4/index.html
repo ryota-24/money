@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 45</div>
+  <div class="ver-cursive" id="verTop">Version 46</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v45</p>
+      <p class="note" id="appVer">アプリ版 v46</p>
     </div>
     </div></div>
   </section>
@@ -1612,11 +1612,14 @@ $('importFile').addEventListener('change', function() {
         return;
       }
       /* 部分JSON（固定費・収入など）は、その項目だけを置き換える */
-      if (d && !Array.isArray(d.accounts) && (Array.isArray(d.fixed) || Array.isArray(d.incomes))) {
+      if (d && !Array.isArray(d.accounts) && (Array.isArray(d.fixed) || Array.isArray(d.incomes) || Array.isArray(d.shares))) {
         if (!confirm('固定費・収入を読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
         if (Array.isArray(d.fixed)) S.fixed = d.fixed.map(function(x) {
           return { id: x.id || uid(), name: x.name || '', amount: num(x.amount), day: num(x.day) || 27, pay: x.pay === 'card' ? 'card' : 'bank', card: x.card || '' };
         });
+        if (Array.isArray(d.shares)) S.shares = (Array.isArray(S.shares) ? S.shares : []).concat(d.shares.map(function(x) {
+          return { id: x.id || uid(), who: x.who || '', memo: x.memo || '', amount: num(x.amount), owed: num(x.owed), date: x.date || todayStr(), settled: !!x.settled };
+        }));
         if (Array.isArray(d.incomes)) S.incomes = d.incomes.map(function(x) {
           return { id: x.id || uid(), name: x.name || '', amount: num(x.amount), day: num(x.day) || 25, accountId: x.accountId || '', freq: x.freq === 'bonus' ? 'bonus' : 'monthly', months: Array.isArray(x.months) ? x.months : [] };
         });
