@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 47</div>
+  <div class="ver-cursive" id="verTop">Version 48</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v47</p>
+      <p class="note" id="appVer">アプリ版 v48</p>
     </div>
     </div></div>
   </section>
@@ -366,6 +366,8 @@
         <div><label>合計金額（円）</label><input type="number" id="shareAmount" inputmode="numeric" placeholder="0"></div>
         <div><label>相手の負担</label><select id="shareRatio"><option value="0.5">半分（割り勘）</option><option value="1">全額（相手の分を立て替え）</option><option value="0.3333">3分の1</option><option value="0.25">4分の1</option></select></div>
       </div>
+      <label style="display:flex;align-items:center;gap:8px;margin:10px 0"><input type="checkbox" id="shareCard" checked style="width:22px;height:22px"> クレカ払い（Olive Gold）</label>
+      <div id="shareDebitWrap"><label>引き落とし月</label><input type="month" id="shareDebit"></div>
       <button class="primary" id="shareSave">割り勘を記録する</button>
       <button class="ghost" id="shareCancel" style="display:none">編集をやめる</button>
       <div id="shareList" style="margin-top:8px"></div>
@@ -935,7 +937,10 @@ function renderHome() {
     var sl = $('shareList'); sl.innerHTML = '';
     S.shares.slice().reverse().forEach(function(x) {
       var row = document.createElement('div'); row.className = 'item' + (x.settled ? ' paid' : '');
-      row.innerHTML = '<div class="grow"><div class="name">' + esc(x.who) + ' ／ ' + esc(x.memo || '') + '</div><div class="meta">' + dateLabel(x.date) + ' 合計 ' + yen(x.amount) + ' ／ 相手の負担 ' + yen(x.owed) + '</div></div><div class="amt num">' + yen(x.owed) + '</div>';
+      var legacyDebit = '';
+      if (x.card === undefined && x.date) { var dp = x.date.split('-').map(Number); legacyDebit = ymOf(new Date(dp[0], dp[1], 1)); }
+      var cardLabel = (x.card || legacyDebit) ? ' ／ ' + esc(x.card || S.cardName || 'Olive Gold') + ' ' + ymLabel(x.debit || legacyDebit) + '引き落とし' : '';
+      row.innerHTML = '<div class="grow"><div class="name">' + esc(x.who) + ' ／ ' + esc(x.memo || '') + '</div><div class="meta">' + dateLabel(x.date) + ' 合計 ' + yen(x.amount) + ' ／ 相手の負担 ' + yen(x.owed) + cardLabel + '</div></div><div class="amt num">' + yen(x.owed) + '</div>';
       var bc = document.createElement('div'); bc.className = 'btn-col';
       if (!x.settled) {
         var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = '返してもらった';
@@ -954,6 +959,8 @@ function renderHome() {
         editingShareId = x.id;
         $('shareWho').value = x.who; $('shareMemo').value = x.memo || '';
         $('shareAmount').value = x.amount;
+        $('shareCard').checked = !!x.card;
+        $('shareDebit').value = x.debit || nextMonthStr();
         $('shareSave').textContent = '割り勘を更新する';
         $('shareCancel').style.display = '';
         $('shareWho').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1298,12 +1305,12 @@ $('shareSave').addEventListener('click', function() {
   if (!Array.isArray(S.shares)) S.shares = [];
   if (editingShareId) {
     var target = S.shares.find(function(y) { return y.id === editingShareId; });
-    if (target) { target.who = who; target.memo = memo; target.amount = amount; target.owed = Math.round(amount * ratio); }
+    if (target) { target.who = who; target.memo = memo; target.amount = amount; target.owed = Math.round(amount * ratio); target.card = $('shareCard').checked ? (S.cardName || 'Olive Gold') : ''; target.debit = $('shareCard').checked ? ($('shareDebit').value || nextMonthStr()) : ''; }
     editingShareId = null;
     $('shareSave').textContent = '割り勘を記録する';
     $('shareCancel').style.display = 'none';
   } else {
-    S.shares.push({ id: uid(), who: who, memo: memo, amount: amount, owed: Math.round(amount * ratio), date: todayStr(), settled: false });
+    S.shares.push({ id: uid(), who: who, memo: memo, amount: amount, owed: Math.round(amount * ratio), date: todayStr(), settled: false, card: $('shareCard').checked ? (S.cardName || 'Olive Gold') : '', debit: $('shareCard').checked ? ($('shareDebit').value || nextMonthStr()) : '' });
   }
   $('shareMemo').value = ''; $('shareAmount').value = '';
   save(); renderAll();
@@ -1342,6 +1349,7 @@ function resetCardForm() {
   editCardId = null;
   $('cardName').value = ''; $('cardMemo').value = ''; $('cardAmount').value = '';
   $('cardDate').value = todayStr();
+$('shareDebit').value = nextMonthStr();
 $('cardDate').addEventListener('change', function() {
   var p = (this.value || todayStr()).split('-').map(Number);
   var nx = new Date(p[0], p[1], 1);
