@@ -170,7 +170,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v24</p>
+      <p class="note" id="appVer">アプリ版 v25</p>
     </div>
     </div></div>
   </section>
@@ -1363,6 +1363,19 @@ $('importFile').addEventListener('change', function() {
         S.scholar.balance = S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0);
         save(); renderAll();
         alert('奨学金を取り込みました');
+        return;
+      }
+      /* 部分JSON（固定費・収入など）は、その項目だけを置き換える */
+      if (d && !Array.isArray(d.accounts) && (Array.isArray(d.fixed) || Array.isArray(d.incomes))) {
+        if (!confirm('固定費・収入を読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
+        if (Array.isArray(d.fixed)) S.fixed = d.fixed.map(function(x) {
+          return { id: x.id || uid(), name: x.name || '', amount: num(x.amount), day: num(x.day) || 27, pay: x.pay === 'card' ? 'card' : 'bank', card: x.card || '' };
+        });
+        if (Array.isArray(d.incomes)) S.incomes = d.incomes.map(function(x) {
+          return { id: x.id || uid(), name: x.name || '', amount: num(x.amount), day: num(x.day) || 25, accountId: x.accountId || '', freq: x.freq === 'bonus' ? 'bonus' : 'monthly', months: Array.isArray(x.months) ? x.months : [] };
+        });
+        save(); renderAll();
+        alert('取り込みました');
         return;
       }
       if (!d || !Array.isArray(d.accounts) || !Array.isArray(d.cards) || !Array.isArray(d.nisa) || !Array.isArray(d.sch) || !Array.isArray(d.fixed)) throw new Error('形式が違います');
