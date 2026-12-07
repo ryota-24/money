@@ -40,6 +40,8 @@
   * { -webkit-tap-highlight-color: transparent; }
   body { touch-action: manipulation; overscroll-behavior-y: none; }
   button, .hero, .quick button, .preset, nav button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  body, .card, .detail-sheet, .hero-sheet, header, main, nav { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  input, textarea, select { -webkit-user-select: text; user-select: text; }
   .hero:focus, .hero:active { outline: none; }
   input, select { font-size: 16px; }
   .hero-sheet { height: calc(100dvh - 210px); min-height: 420px; display: flex; margin-bottom: 14px; }
@@ -150,7 +152,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 58</div>
+  <div class="ver-cursive" id="verTop">Version 59</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
