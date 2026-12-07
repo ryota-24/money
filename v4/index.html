@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 50</div>
+  <div class="ver-cursive" id="verTop">Version 51</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v50</p>
+      <p class="note" id="appVer">アプリ版 v51</p>
     </div>
     </div></div>
   </section>
@@ -925,6 +925,16 @@ function renderHome() {
         '<div class="amt num" style="color:' + (e.amount > 0 ? '#16a34a' : '#dc2626') + '">' + (e.amount > 0 ? '＋' : '－') + yen(Math.abs(e.amount)) + '</div></div>';
     });
     html += '<div class="item"><div class="grow"><div class="name"><b>' + (c.horizon.getMonth() + 1) + '月末に残る見込み</b></div></div><div class="amt num"><b>' + yen(c.value) + '</b></div></div>';
+    /* 翌々月の給与日まで持つか */
+    var salary = S.incomes.find(function(x) { return x.freq !== 'bonus' && /給与/.test(x.name); }) || S.incomes.find(function(x) { return x.freq !== 'bonus'; });
+    if (salary) {
+      var now2 = new Date(); now2.setHours(0,0,0,0);
+      var payDate = dateOfDay(now2.getFullYear(), now2.getMonth() + 2, num(salary.day) || 10);
+      var ev2 = cashEvents(150);
+      var bal = bankTotal();
+      ev2.forEach(function(e) { if (e.date < payDate) bal += e.amount; });
+      html += '<div class="item"><div class="grow"><div class="name">' + (payDate.getMonth() + 1) + '/' + payDate.getDate() + ' 給与の直前に残る見込み</div><div class="meta">' + (bal >= 0 ? '給与まで持つ' : '給与まで持たない') + '</div></div><div class="amt num" style="color:' + (bal >= 0 ? '#16a34a' : '#dc2626') + '"><b>' + yen(bal) + '</b></div></div>';
+    }
     $('calcBreakdown').innerHTML = html;
   })();
   (function() {
