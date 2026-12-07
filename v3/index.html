@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 38</div>
+  <div class="ver-cursive" id="verTop">Version 39</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -167,6 +167,10 @@
     <div class="sheet-hint">長押しで内訳を表示</div>
     <div class="detail-sheet" id="detailSheet"><div class="detail-inner">
     <button class="detail-close" id="detailClose">閉じる</button>
+    <div class="card">
+      <h2>「結果的に残るお金」の内訳</h2>
+      <div id="calcBreakdown"></div>
+    </div>
     <div class="card" id="motivationCard">
       <h2>貯金モチベーション</h2>
       <div class="t-row"><div><div class="t-label">目標 ¥10,000,000 まで</div><div class="t-sub" id="goalMsg">—</div></div><div class="t-amt" id="goalPct">—</div></div>
@@ -200,7 +204,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v38</p>
+      <p class="note" id="appVer">アプリ版 v39</p>
     </div>
     </div></div>
   </section>
@@ -745,14 +749,16 @@ function spendableCalc() {
   var ev = cashEvents(120);
   /* 翌月末まで：その期間に入る給与・ボーナスも、支払いも、全部数える */
   var horizon = new Date(now.getFullYear(), now.getMonth() + 2, 0);
-  var inTotal = 0, out = 0, inLabels = [];
+  var inTotal = 0, out = 0, inLabels = [], items = [];
   ev.forEach(function(e) {
     if (e.date > horizon) return;
+    items.push(e);
     if (e.amount > 0) { inTotal += e.amount; inLabels.push((e.date.getMonth() + 1) + '/' + e.date.getDate() + ' ' + e.label); }
     else out += -e.amount;
   });
+  items.sort(function(a, b) { return a.date - b.date; });
   var value = bankTotal() + inTotal - out;
-  return { value: value, inTotal: inTotal, inLabels: inLabels, out: out, horizon: horizon };
+  return { value: value, inTotal: inTotal, inLabels: inLabels, out: out, horizon: horizon, items: items };
 }
 function spendable() { return spendableCalc().value; }
 function nextIncomeLabel() {
@@ -867,6 +873,16 @@ function renderHome() {
   renderHero();
   $('qBank').textContent = yen(bankTotal());
   $('qBankSub').textContent = S.accounts.length + '口座';
+  (function() {
+    var c = spendableCalc();
+    var html = '<div class="item"><div class="grow"><div class="name">口座残高</div></div><div class="amt num">' + yen(bankTotal()) + '</div></div>';
+    c.items.forEach(function(e) {
+      html += '<div class="item"><div class="grow"><div class="name">' + (e.date.getMonth() + 1) + '/' + e.date.getDate() + ' ' + esc(e.label) + '</div></div>' +
+        '<div class="amt num" style="color:' + (e.amount > 0 ? '#16a34a' : '#dc2626') + '">' + (e.amount > 0 ? '＋' : '－') + yen(Math.abs(e.amount)) + '</div></div>';
+    });
+    html += '<div class="item"><div class="grow"><div class="name"><b>' + (c.horizon.getMonth() + 1) + '月末に残る見込み</b></div></div><div class="amt num"><b>' + yen(c.value) + '</b></div></div>';
+    $('calcBreakdown').innerHTML = html;
+  })();
   if (!S.cardName) S.cardName = 'Olive Gold';
   document.querySelectorAll('.card-name-label').forEach(function(el) { el.textContent = S.cardName; });
   $('cardName').value = S.cardName;
