@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 51</div>
+  <div class="ver-cursive" id="verTop">Version 52</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v51</p>
+      <p class="note" id="appVer">アプリ版 v52</p>
     </div>
     </div></div>
   </section>
@@ -298,6 +298,12 @@
         <div><label>&nbsp;</label><button type="button" class="primary" id="qeAdd">この金額で記録</button></div>
       </div>
       <p class="note" id="qeMsg">交通費なら金額ボタンを押すだけ。カード払いは来月引き落としに、現金・口座は口座残高から引かれます。</p>
+      <button type="button" class="ghost" id="qeCatEditToggle">項目を設定する</button>
+      <div id="qeCatEditor" style="display:none">
+        <label>項目（1行に1つ）</label>
+        <textarea id="qeCatText" rows="6" style="width:100%;font-size:16px;padding:10px;border:1px solid #d1d5db;border-radius:10px"></textarea>
+        <button type="button" class="primary" id="qeCatSave">項目を保存する</button>
+      </div>
     </div>
     <div class="card" id="thisMonthBillCard" style="display:none;border:2px solid #f59e0b">
       <h2 id="thisMonthBillTitle">今月のクレカ引き落としが未入力です</h2>
@@ -874,7 +880,36 @@ function segWire(id, attr, set) {
     });
   });
 }
-segWire('qeCat', 'qecat', function(v) { qeCat = v; });
+function renderQeCats() {
+  var cats = (Array.isArray(S.quickCats) && S.quickCats.length) ? S.quickCats : ['交通費', '食費', '日用品', '外食', '旅行'];
+  if (cats.indexOf(qeCat) < 0) qeCat = cats[0];
+  var wrap = $('qeCat'); wrap.innerHTML = '';
+  cats.forEach(function(c) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = c; b.dataset.qecat = c;
+    if (c === qeCat) b.classList.add('on');
+    b.addEventListener('click', function() {
+      wrap.querySelectorAll('button').forEach(function(x) { x.classList.remove('on'); });
+      b.classList.add('on'); qeCat = c;
+    });
+    wrap.appendChild(b);
+  });
+}
+renderQeCats();
+$('qeCatEditToggle').addEventListener('click', function() {
+  var ed = $('qeCatEditor');
+  var open = ed.style.display === 'none';
+  ed.style.display = open ? '' : 'none';
+  if (open) $('qeCatText').value = ((Array.isArray(S.quickCats) && S.quickCats.length) ? S.quickCats : ['交通費', '食費', '日用品', '外食', '旅行']).join('\n');
+});
+$('qeCatSave').addEventListener('click', function() {
+  var cats = $('qeCatText').value.split('\n').map(function(x) { return x.trim(); }).filter(Boolean);
+  if (!cats.length) { alert('項目を1つ以上入力してください'); return; }
+  S.quickCats = cats;
+  save(); renderQeCats();
+  $('qeCatEditor').style.display = 'none';
+  $('qeMsg').textContent = '項目を保存しました。';
+});
 segWire('qePay', 'qepay', function(v) { qePay = v; });
 function quickExpense(amount) {
   if (amount <= 0) { alert('金額を入力してください'); return; }
