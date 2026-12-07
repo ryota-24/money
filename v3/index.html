@@ -152,7 +152,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v19</p>
+      <p class="note" id="appVer">アプリ版 v20</p>
     </div>
   </section>
 
@@ -166,6 +166,9 @@
       <label>手元に残しておく金額（円）</label>
       <input type="number" id="reserveInput" inputmode="numeric" placeholder="例：100000">
       <p class="note">ここに入れた分は「今、使っていいお金」から引かれます。旅行や急な出費のために残したい額を入れてください。</p>
+      <label>生活費の1日予算（円）</label>
+      <input type="number" id="dailyBudgetInput" inputmode="numeric" placeholder="例：3000">
+      <p class="note">食費・交通費など日々の支出の目安。一番残高が薄くなる日までの分が「使っていいお金」から引かれます。</p>
     </div>
     <div class="card">
       <h2 id="bankFormTitle">口座を追加</h2>
@@ -445,6 +448,7 @@ function sampleData() {
 /* ===== 状態 ===== */
 var S;
 function normalizeState() { if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.incomes)) S.incomes = []; if (typeof S.reserve !== 'number') S.reserve = 0;
+  if (typeof S.dailyBudget !== 'number') S.dailyBudget = 0;
   if (!S.scholar || typeof S.scholar !== 'object') {
     S.scholar = { balance: S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0),
       monthly: 0, rate: 0, day: 27, accountId: '', remaining: 0, lastApplied: ymOf(new Date()) };
@@ -584,7 +588,77 @@ document.querySelectorAll('[data-goto]').forEach(function(b) { b.addEventListene
 /* ===== ホーム ===== */
 var heroIdx = 0;
 function paidBalance() { return bankTotal() - creditUnpaid() - fixedTotal() - schMonthly(); }
-function spendable() { return paidBalance() - num(S.reserve); }
+function cashEvents(days) {
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  var end = new Date(now); end.setDate(end.getDate() + days);
+  var ev = [];
+  function add(date, amount, label) {
+    if (date >= now && date <= end) ev.push({ date: date, amount: amount, label: label });
+  }
+  function monthlyDates(day, months) {
+    var out = [];
+    for (var k = 0; k < 5; k++) {
+      var d = new Date(now.getFullYear(), now.getMonth() + k, Math.min(day || 27, 28));
+      if (months && months.indexOf(d.getMonth() + 1) < 0) continue;
+      out.push(d);
+    }
+    return out;
+  }
+  S.incomes.forEach(function(x) {
+    monthlyDates(num(x.day), x.freq === 'bonus' ? (x.months && x.months.length ? x.months : [6, 12]) : null)
+      .forEach(function(d) { add(d, num(x.amount), x.name); });
+  });
+  S.fixed.forEach(function(x) {
+    if (x.pay === 'card') {
+      /* カード払い固定費は翌月の引き落としとして計上。確定額が入っている月は確定額を正とする */
+      monthlyDates(27, null).forEach(function(d) {
+        var dm = ymOf(d);
+        var covered = S.bills.some(function(b) { return !b.paid && b.debit === dm && b.card === x.card; });
+        if (!covered) add(d, -num(x.amount), x.name + '（カード）');
+      });
+    } else {
+      monthlyDates(num(x.day), null).forEach(function(d) { add(d, -num(x.amount), x.name); });
+    }
+  });
+  function debitDate(ym) {
+    var p = (ym || '').split('-').map(Number);
+    if (!p[0]) return now;
+    var d = new Date(p[0], p[1] - 1, 27);
+    return d < now ? now : d;
+  }
+  S.bills.filter(function(b) { return !b.paid; }).forEach(function(b) {
+    add(debitDate(b.debit), -num(b.amount), b.card + ' 確定額');
+  });
+  var grouped = {};
+  S.cards.filter(function(x) { return !x.paid && !billFor(x.card, x.debit); }).forEach(function(x) {
+    var key = x.card + '|' + x.debit;
+    grouped[key] = (grouped[key] || 0) + num(x.amount);
+  });
+  Object.keys(grouped).forEach(function(key) {
+    var parts = key.split('|');
+    add(debitDate(parts[1]), -grouped[key], parts[0] + ' 利用分');
+  });
+  if (schMonthly() > 0) {
+    monthlyDates(num(S.scholar.day), null).forEach(function(d) { add(d, -schMonthly(), '奨学金返済'); });
+  }
+  return ev.sort(function(a, b) { return a.date - b.date; });
+}
+function cashForecast(days) {
+  var bal = bankTotal();
+  var min = { balance: bal, date: new Date(), days: 0 };
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  cashEvents(days).forEach(function(e) {
+    bal += e.amount;
+    if (bal < min.balance) {
+      min = { balance: bal, date: e.date, days: Math.round((e.date - now) / 86400000) };
+    }
+  });
+  return min;
+}
+function spendable() {
+  var f = cashForecast(90);
+  return f.balance - num(S.reserve) - num(S.dailyBudget) * f.days;
+}
 function nextIncomeLabel() {
   var now = new Date(), best = null;
   S.incomes.forEach(function(x) {
@@ -603,7 +677,13 @@ function nextIncomeLabel() {
 function heroItems() {
   return [
     { label: '今、使っていいお金', value: spendable(),
-      formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) + ' － 奨学金返済 ' + yen(schMonthly()) + ' － 残しておく分 ' + yen(num(S.reserve)) + (nextIncomeLabel() ? ' ／ ' + nextIncomeLabel() : '') },
+      formula: (function() {
+        var f = cashForecast(90);
+        return '90日先までの入出金を見て、一番薄い日（' + (f.date.getMonth() + 1) + '/' + f.date.getDate() + '）の残高見込み ' + yen(f.balance) +
+          ' － 残しておく分 ' + yen(num(S.reserve)) +
+          (num(S.dailyBudget) > 0 ? ' － 生活費予算 ' + yen(num(S.dailyBudget) * f.days) : '') +
+          (nextIncomeLabel() ? ' ／ ' + nextIncomeLabel() : '');
+      })() },
     { label: '支払いを引いた口座残高', value: paidBalance(),
       formula: '口座 ' + yen(bankTotal()) + ' － クレジット未払い ' + yen(creditUnpaid()) + ' － 固定費 ' + yen(fixedTotal()) },
     { label: '純資産', value: netWorth(),
@@ -658,6 +738,7 @@ var editBankId = null;
 function renderBank() {
   $('bankTotal').textContent = yen(bankTotal());
   if (document.activeElement !== $('reserveInput')) $('reserveInput').value = num(S.reserve) || '';
+  if (document.activeElement !== $('dailyBudgetInput')) $('dailyBudgetInput').value = num(S.dailyBudget) || '';
   $('bankCount').textContent = S.accounts.length + '口座';
   var list = $('bankList'); list.innerHTML = '';
   if (!S.accounts.length) list.innerHTML = '<div class="empty">口座はまだありません。</div>';
@@ -705,6 +786,10 @@ $('reserveInput').addEventListener('change', function() {
   S.reserve = Math.max(0, num(this.value));
   save(); renderAll();
 });
+$('dailyBudgetInput').addEventListener('change', function() {
+  S.dailyBudget = Math.max(0, num(this.value));
+  save(); renderAll();
+});
 
 /* ===== 給与・定期収入 ===== */
 var editIncomeId = null;
@@ -750,7 +835,10 @@ function renderIncome() {
     bp.addEventListener('click', function() {
       var a2 = incomeAccount(x);
       if (!a2) { alert('先に口座を追加してください'); return; }
+      var ym = ymOf(new Date());
+      if (x.lastAppliedYm === ym && !confirm('今月分はすでに反映済みです。もう一度足しますか？')) return;
       if (!confirm('「' + x.name + '」' + yen(x.amount) + 'を「' + a2.name + '」の残高に足しますか？')) return;
+      x.lastAppliedYm = ym;
       a2.balance = num(a2.balance) + num(x.amount);
       save(); renderAll();
     });
@@ -831,7 +919,18 @@ function renderCredit() {
       esc(x.card) + ' ／ ' + dateLabel(x.date) + ' 利用 ／ ' + ymLabel(x.debit) + '引き落とし</div></div><div class="amt num">' + yen(x.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
     var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = x.paid ? '戻す' : '支払済';
-    bt.addEventListener('click', function() { x.paid = !x.paid; save(); renderAll(); });
+    bt.addEventListener('click', function() {
+      var acc = S.accounts[0];
+      if (!x.paid) {
+        if (acc && !confirm('支払済にします。「' + acc.name + '」の残高から ' + yen(x.amount) + ' を引きますか？')) return;
+        if (acc) acc.balance = num(acc.balance) - num(x.amount);
+        x.paid = true;
+      } else {
+        if (acc) acc.balance = num(acc.balance) + num(x.amount);
+        x.paid = false;
+      }
+      save(); renderAll();
+    });
     bc.appendChild(bt);
     if (!paidSection) {
       var be = document.createElement('button'); be.className = 'small'; be.textContent = '編集';
@@ -869,7 +968,18 @@ function renderCredit() {
     row.innerHTML = '<div class="grow"><div class="name">' + esc(b.card) + ' ／ ' + ymLabel(b.debit) + '引き落とし</div><div class="meta">確定した請求額</div></div><div class="amt num">' + yen(b.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
     var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = b.paid ? '戻す' : '支払済';
-    bt.addEventListener('click', function() { b.paid = !b.paid; save(); renderAll(); });
+    bt.addEventListener('click', function() {
+      var acc = S.accounts[0];
+      if (!b.paid) {
+        if (acc && !confirm('支払済にします。「' + acc.name + '」の残高から ' + yen(b.amount) + ' を引きますか？')) return;
+        if (acc) acc.balance = num(acc.balance) - num(b.amount);
+        b.paid = true;
+      } else {
+        if (acc) acc.balance = num(acc.balance) + num(b.amount);
+        b.paid = false;
+      }
+      save(); renderAll();
+    });
     var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
     bd.addEventListener('click', function() {
       if (!confirm('この確定額を削除しますか？（明細が再び未払いに数えられます）')) return;
