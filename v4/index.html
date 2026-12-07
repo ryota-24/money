@@ -152,7 +152,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v16</p>
+      <p class="note" id="appVer">アプリ版 v17</p>
     </div>
   </section>
 
@@ -193,6 +193,17 @@
       </div>
       <label>入金先口座</label>
       <select id="incomeAccount"></select>
+      <label>頻度</label>
+      <div class="seg" id="incomeFreqSeg">
+        <button type="button" data-freq="monthly" class="on">毎月</button>
+        <button type="button" data-freq="bonus">ボーナス（年2回）</button>
+      </div>
+      <div id="incomeMonthsWrap" style="display:none">
+        <div class="form-row">
+          <div><label>支給月1</label><input type="number" id="incomeMonth1" inputmode="numeric" min="1" max="12" placeholder="6"></div>
+          <div><label>支給月2</label><input type="number" id="incomeMonth2" inputmode="numeric" min="1" max="12" placeholder="12"></div>
+        </div>
+      </div>
       <button class="primary" id="incomeSave">追加する</button>
       <button class="ghost" id="incomeCancel" style="display:none">編集をやめる</button>
       <p class="note">給与が振り込まれたら、一覧の「口座に反映」を押すと入金先口座の残高に足されます。</p>
@@ -449,7 +460,12 @@ function creditThisMonth() { var t = ymOf(new Date()); return S.cards.filter(fun
 function nisaTotal() { return S.nisa.reduce(function(a, x) { return a + num(x.value); }, 0); }
 function nisaPrincipal() { return S.nisa.reduce(function(a, x) { return a + num(x.principal); }, 0); }
 function schBalance() { return S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0); }
-function incomeTotal() { return S.incomes.reduce(function(a, x) { return a + num(x.amount); }, 0); }
+function incomeTotal() { return S.incomes.filter(function(x) { return x.freq !== 'bonus'; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
+function incomeAnnualTotal() {
+  return S.incomes.reduce(function(a, x) {
+    return a + (x.freq === 'bonus' ? num(x.amount) * ((x.months && x.months.length) || 2) : num(x.amount) * 12);
+  }, 0);
+}
 function fixedTotal() { return S.fixed.reduce(function(a, x) { return a + num(x.amount); }, 0); }
 function netWorth() { return bankTotal() + nisaTotal() - creditUnpaid() - schBalance(); }
 
@@ -553,7 +569,7 @@ function renderHome() {
   $('qFixed').textContent = yen(fixedTotal());
   $('qFixedSub').textContent = S.fixed.length + '件 ／ 年間 ' + yen(fixedTotal() * 12);
   $('qIncome').textContent = yen(incomeTotal());
-  $('qIncomeSub').textContent = S.incomes.length + '件 ／ 年間 ' + yen(incomeTotal() * 12);
+  $('qIncomeSub').textContent = S.incomes.length + '件 ／ 年間 ' + yen(incomeAnnualTotal());
   var f = fixedTotal(), c = creditThisMonth(), mx = Math.max(f, c, 1);
   $('bFixedAmt').textContent = yen(f);
   $('bCreditAmt').textContent = yen(c);
@@ -611,6 +627,19 @@ $('bankCancel').addEventListener('click', resetBankForm);
 
 /* ===== 給与・定期収入 ===== */
 var editIncomeId = null;
+var incomeFreq = 'monthly';
+document.querySelectorAll('#incomeFreqSeg button').forEach(function(b) {
+  b.addEventListener('click', function() {
+    incomeFreq = b.dataset.freq;
+    document.querySelectorAll('#incomeFreqSeg button').forEach(function(y) { y.classList.toggle('on', y === b); });
+    $('incomeMonthsWrap').style.display = incomeFreq === 'bonus' ? '' : 'none';
+  });
+});
+function setIncomeFreq(f) {
+  incomeFreq = f === 'bonus' ? 'bonus' : 'monthly';
+  document.querySelectorAll('#incomeFreqSeg button').forEach(function(y) { y.classList.toggle('on', y.dataset.freq === incomeFreq); });
+  $('incomeMonthsWrap').style.display = incomeFreq === 'bonus' ? '' : 'none';
+}
 function incomeAccount(x) {
   var found = null;
   S.accounts.forEach(function(a) { if (a.id === x.accountId) found = a; });
@@ -618,7 +647,7 @@ function incomeAccount(x) {
 }
 function renderIncome() {
   $('incomeTotal').textContent = yen(incomeTotal());
-  $('incomeAnnual').textContent = '年間換算 ' + yen(incomeTotal() * 12);
+  $('incomeAnnual').textContent = 'ボーナス込み年間 ' + yen(incomeAnnualTotal());
   var sel = $('incomeAccount');
   var cur = sel.value;
   sel.innerHTML = S.accounts.map(function(a) {
@@ -630,7 +659,10 @@ function renderIncome() {
   S.incomes.slice().sort(function(a, b) { return num(a.day) - num(b.day); }).forEach(function(x) {
     var acc = incomeAccount(x);
     var row = document.createElement('div'); row.className = 'item';
-    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">毎月' + num(x.day) + '日 ／ ' +
+    var when = x.freq === 'bonus'
+      ? ((x.months && x.months.length ? x.months : [6, 12]).join('月・') + '月の' + num(x.day) + '日')
+      : ('毎月' + num(x.day) + '日');
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.name) + '</div><div class="meta">' + when + ' ／ ' +
       (acc ? esc(acc.name) + 'へ入金' : '入金先口座なし') + '</div></div><div class="amt num">' + yen(x.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
     var bp = document.createElement('button'); bp.className = 'small blue'; bp.textContent = '口座に反映';
@@ -645,6 +677,9 @@ function renderIncome() {
     be.addEventListener('click', function() {
       editIncomeId = x.id;
       $('incomeName').value = x.name; $('incomeAmount').value = x.amount; $('incomeDay').value = x.day;
+      setIncomeFreq(x.freq);
+      $('incomeMonth1').value = (x.months && x.months[0]) || 6;
+      $('incomeMonth2').value = (x.months && x.months[1]) || 12;
       var a3 = incomeAccount(x);
       if (a3) $('incomeAccount').value = a3.id;
       $('incomeFormTitle').textContent = '定期収入を編集'; $('incomeSave').textContent = '更新する'; $('incomeCancel').style.display = '';
@@ -664,6 +699,8 @@ function renderIncome() {
 function resetIncomeForm() {
   editIncomeId = null;
   $('incomeName').value = ''; $('incomeAmount').value = ''; $('incomeDay').value = '';
+  $('incomeMonth1').value = ''; $('incomeMonth2').value = '';
+  setIncomeFreq('monthly');
   $('incomeFormTitle').textContent = '給与・定期収入を追加'; $('incomeSave').textContent = '追加する'; $('incomeCancel').style.display = 'none';
 }
 $('incomeSave').addEventListener('click', function() {
@@ -671,7 +708,13 @@ $('incomeSave').addEventListener('click', function() {
   if (!name) { alert('収入名を入力してください'); return; }
   if (amount <= 0) { alert('金額を入力してください'); return; }
   if (day < 1 || day > 31) { alert('入金日は1〜31で入力してください'); return; }
-  var rec = { name: name, amount: amount, day: day, accountId: $('incomeAccount').value || '' };
+  var months = [];
+  if (incomeFreq === 'bonus') {
+    var m1 = num($('incomeMonth1').value) || 6, m2 = num($('incomeMonth2').value) || 12;
+    if (m1 < 1 || m1 > 12 || m2 < 1 || m2 > 12) { alert('支給月は1〜12で入力してください'); return; }
+    months = m1 === m2 ? [m1] : [m1, m2].sort(function(a, b) { return a - b; });
+  }
+  var rec = { name: name, amount: amount, day: day, accountId: $('incomeAccount').value || '', freq: incomeFreq, months: months };
   if (editIncomeId) {
     S.incomes.forEach(function(x) { if (x.id === editIncomeId) { Object.assign(x, rec); } });
   } else {
