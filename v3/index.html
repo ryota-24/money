@@ -170,7 +170,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v23</p>
+      <p class="note" id="appVer">アプリ版 v24</p>
     </div>
     </div></div>
   </section>
@@ -796,7 +796,8 @@ function renderHome() {
   $('qFixed').textContent = yen(fixedTotal());
   $('qFixedSub').textContent = S.fixed.length + '件 ／ 年間 ' + yen(fixedTotal() * 12);
   $('qIncome').textContent = yen(incomeTotal());
-  $('qIncomeSub').textContent = S.incomes.length + '件 ／ 年間 ' + yen(incomeAnnualTotal());
+  var bonusTotal = S.incomes.filter(function(x) { return x.freq === 'bonus'; }).reduce(function(a, x) { return a + num(x.amount); }, 0);
+  $('qIncomeSub').textContent = S.incomes.length + '件' + (bonusTotal > 0 ? ' ／ ボーナス1回 ' + yen(bonusTotal) : '');
   var f = fixedTotal(), c = creditThisMonth(), mx = Math.max(f, c, 1);
   $('bFixedAmt').textContent = yen(f);
   $('bCreditAmt').textContent = yen(c);
@@ -885,7 +886,8 @@ function incomeAccount(x) {
 }
 function renderIncome() {
   $('incomeTotal').textContent = yen(incomeTotal());
-  $('incomeAnnual').textContent = 'ボーナス込み年間 ' + yen(incomeAnnualTotal());
+  var bonusTotal2 = S.incomes.filter(function(x) { return x.freq === 'bonus'; }).reduce(function(a, x) { return a + num(x.amount); }, 0);
+  $('incomeAnnual').textContent = bonusTotal2 > 0 ? 'ボーナス1回分 ' + yen(bonusTotal2) + '（月額には含みません）' : '毎月入る分だけの合計です';
   var sel = $('incomeAccount');
   var cur = sel.value;
   sel.innerHTML = S.accounts.map(function(a) {
