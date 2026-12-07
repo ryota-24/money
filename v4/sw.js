@@ -1,4 +1,4 @@
-const CACHE = 'kakei-v4-v45';
+const CACHE = 'kakei-v4-v46';
 const ASSETS = ['./', './index.html', './manifest.webmanifest'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

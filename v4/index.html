@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 53</div>
+  <div class="ver-cursive" id="verTop">Version 54</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v53</p>
+      <p class="note" id="appVer">アプリ版 v54</p>
     </div>
     </div></div>
   </section>
@@ -582,7 +582,9 @@ function load() {
   try {
     var raw = localStorage.getItem(KEY);
     if (raw) { S = JSON.parse(raw); normalizeState(); return; }
-  } catch (e) {}
+  } catch (e) {
+    try { var bad = localStorage.getItem(KEY); if (bad) localStorage.setItem(KEY + '-backup', bad); } catch (e2) {}
+  }
   S = sampleData();
   save();
 }
@@ -897,7 +899,6 @@ function renderQeCats() {
     wrap.appendChild(b);
   });
 }
-renderQeCats();
 $('qeCatEditToggle').addEventListener('click', function() {
   var ed = $('qeCatEditor');
   var open = ed.style.display === 'none';
@@ -942,7 +943,6 @@ function renderQeAmts() {
     wrap.appendChild(b);
   });
 }
-renderQeAmts();
 $('qeAdd').addEventListener('click', function() { quickExpense(num($('qeCustom').value)); });
 $('detailSheet').addEventListener('click', function(e) {
   if (e.target === this) this.classList.remove('on');
@@ -1751,6 +1751,8 @@ $('btnReset').addEventListener('click', function() {
 function renderAll() { renderHome(); renderBank(); renderIncome(); renderCredit(); renderNisa(); renderSch(); renderFixed(); }
 load();
 migrateFromV3();
+renderQeCats();
+renderQeAmts();
 normalizeState();
 applyScholarPayments();
 $('todayLabel').textContent = todayStr().replace(/-/g, '/');
