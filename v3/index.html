@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 55</div>
+  <div class="ver-cursive" id="verTop">Version 56</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -163,6 +163,9 @@
       <div class="formula" id="hFormula">—</div>
       <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで表示を切り替え</span></div>
     </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="t-row"><div><div class="t-label" id="homeCardLabel">今月のクレカ支払い</div><div class="t-sub" id="homeCardNext">—</div></div><div class="t-amt num" id="homeCardAmt">—</div></div>
     </div>
     <div class="sheet-hint">長押しで内訳を表示</div>
     <div class="detail-sheet" id="detailSheet"><div class="detail-inner">
@@ -205,7 +208,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v55</p>
+      <p class="note" id="appVer">アプリ版 v56</p>
     </div>
     </div></div>
   </section>
@@ -971,8 +974,36 @@ document.addEventListener('click', function(e) {
   var amt = form ? form.querySelector('input[type="number"]') : null;
   if (amt) amt.focus();
 });
+function cardDebitTotal(ym) {
+  var t = 0;
+  var bill = null;
+  S.bills.forEach(function(b) { if (b.debit === ym && !b.paid) bill = b; });
+  if (bill) t += num(bill.amount);
+  S.cards.forEach(function(x) { if (x.debit === ym && !x.paid && !x.inBill) t += num(x.amount); });
+  (Array.isArray(S.shares) ? S.shares : []).forEach(function(x) {
+    var debit = x.debit;
+    if (!debit && x.card === undefined && x.date) { var dp = x.date.split('-').map(Number); debit = ymOf(new Date(dp[0], dp[1], 1)); }
+    if (debit === ym) t += num(x.amount);
+  });
+  S.fixed.forEach(function(f) {
+    if (f.pay !== 'card') return;
+    var included = bill && bill.includedFixed && bill.includedFixed[f.id] !== false;
+    if (!included) t += num(f.amount);
+  });
+  return t;
+}
 function renderHome() {
   renderHero();
+  (function() {
+    var now = new Date();
+    var ym = ymOf(now);
+    var nextYm = ymOf(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+    var d1 = cardDebitDate(now.getFullYear(), now.getMonth());
+    var d2 = cardDebitDate(now.getFullYear(), now.getMonth() + 1);
+    $('homeCardLabel').textContent = '今月のクレカ支払い（' + (d1.getMonth() + 1) + '/' + d1.getDate() + '）';
+    $('homeCardAmt').textContent = yen(cardDebitTotal(ym));
+    $('homeCardNext').textContent = '次回 ' + (d2.getMonth() + 1) + '/' + d2.getDate() + '：' + yen(cardDebitTotal(nextYm));
+  })();
   $('qBank').textContent = yen(bankTotal());
   $('qBankSub').textContent = S.accounts.length + '口座';
   (function() {
