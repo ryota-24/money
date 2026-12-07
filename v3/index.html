@@ -145,6 +145,8 @@
   @keyframes updslide { from { margin-left: 0; } to { margin-left: 60%; } }
   .goal-track { height: 16px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin: 10px 0; }
   .goal-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #2563eb, #f59e0b); transition: width 0.8s ease; }
+  #updateBtn { border: 1.5px solid #2563eb; background: #fff; color: #2563eb; font-size: 13px; font-weight: 700; border-radius: 99px; padding: 6px 14px; min-height: 36px; }
+  #updateBtn:active { background: #2563eb; color: #fff; }
   .ver-cursive { font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive; font-size: 21px; font-weight: 700; color: #2563eb; transform: rotate(-4deg); letter-spacing: 0.02em; }
 </style>
 </head>
@@ -152,7 +154,8 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 59</div>
+  <div class="ver-cursive" id="verTop">Version 60</div>
+  <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -1810,10 +1813,10 @@ document.querySelectorAll('.day-select').forEach(function(sel) {
 renderAll();
 
 if ('serviceWorker' in navigator) {
-  var hadController = !!navigator.serviceWorker.controller;
+  var userPressed = false;
   var reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', function() {
-    if (!hadController || reloading) return;
+    if (!userPressed || reloading) return;
     reloading = true;
     window.location.reload();
   });
@@ -1823,31 +1826,27 @@ if ('serviceWorker' in navigator) {
     bar.classList.add('on');
     if (!sticky) setTimeout(function() { bar.classList.remove('on'); }, 1800);
   }
-  window.addEventListener('load', function() {
-    showUpdate('更新を確認しています…', true);
-    navigator.serviceWorker.register('sw.js').then(function(reg) {
-      var settled = false;
-      function doneLatest() {
-        if (settled) return;
-        settled = true;
-        showUpdate('最新版です', false);
-      }
-      reg.addEventListener('updatefound', function() {
-        settled = true;
-        showUpdate('新しい版を更新しています…あと数秒で自動で切り替わります', true);
-        var nw = reg.installing;
-        if (nw) nw.addEventListener('statechange', function() {
-          if (nw.state === 'installed' || nw.state === 'activated') {
-            showUpdate('更新が終わりました。切り替えます…', true);
+  navigator.serviceWorker.register('sw.js').then(function(reg) {
+    reg.addEventListener('updatefound', function() {
+      if (!userPressed) return;
+      showUpdate('新しい版を更新しています…あと数秒で切り替わります', true);
+    });
+    document.getElementById('updateBtn').addEventListener('click', function() {
+      userPressed = true;
+      showUpdate('更新を確認しています…', true);
+      reg.update().then(function() {
+        setTimeout(function() {
+          if (!reloading && !reg.installing && !reg.waiting) {
+            userPressed = false;
+            showUpdate('最新版です', false);
           }
-        });
+        }, 2500);
+      }).catch(function() {
+        userPressed = false;
+        showUpdate('確認できませんでした（通信を確認してね）', false);
       });
-      reg.update().then(function() { setTimeout(doneLatest, 2500); }).catch(doneLatest);
-      document.addEventListener('visibilitychange', function() {
-        if (document.visibilityState === 'visible') reg.update();
-      });
-    }).catch(function() {});
-  });
+    });
+  }).catch(function() {});
 }
 </script>
 </body>
