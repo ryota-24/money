@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 41</div>
+  <div class="ver-cursive" id="verTop">Version 42</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -199,12 +199,13 @@
     </div>
     <div class="card">
       <h2>データ管理</h2>
+      <button class="primary" id="btnSendSennin">仙人にデータを送ってチェックしてもらう</button>
       <button class="ghost" id="btnExport">JSONを書き出す（バックアップ）</button>
       <button class="ghost" id="btnImport">JSONから復元する</button>
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v41</p>
+      <p class="note" id="appVer">アプリ版 v42</p>
     </div>
     </div></div>
   </section>
@@ -1465,6 +1466,18 @@ $('fixedSave').addEventListener('click', function() {
 $('fixedCancel').addEventListener('click', resetFixedForm);
 
 /* ===== データ管理 ===== */
+$('btnSendSennin').addEventListener('click', function() {
+  var file = new File([JSON.stringify(S, null, 2)], 'okane-check-' + todayStr() + '.json', { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: '家計データのチェック依頼' }).catch(function() {});
+  } else {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    alert('ファイルを保存しました。仙人とのチャットに添付して送ってください');
+  }
+});
 $('btnExport').addEventListener('click', function() {
   var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
