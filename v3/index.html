@@ -42,8 +42,11 @@
   button, .hero, .quick button, .preset, nav button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
   .hero:focus, .hero:active { outline: none; }
   input, select { font-size: 16px; }
-  .hero-sheet { min-height: calc(100dvh - 200px); display: flex; margin-bottom: 14px; }
-  .hero-sheet .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; margin-bottom: 0; }
+  .hero-sheet { height: calc(100dvh - 210px); min-height: 420px; display: flex; margin-bottom: 14px; }
+  .hero-sheet .hero { flex: 1; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; margin-bottom: 0; overflow: hidden; }
+  .hero h2 { min-height: 20px; }
+  .hero .net { min-height: 54px; white-space: nowrap; }
+  .hero .formula { min-height: 62px; }
   .hero-sheet .hero .net { font-size: 46px; }
   .sheet-hint { text-align: center; color: var(--muted); font-size: 11px; margin: -6px 0 14px; letter-spacing: 0.1em; }
   .detail-sheet { position: fixed; inset: 0; background: rgba(15,23,42,0.45); z-index: 60; display: none; }
@@ -145,7 +148,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 30</div>
+  <div class="ver-cursive" id="verTop">Version 31</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -217,7 +220,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v30</p>
+      <p class="note" id="appVer">アプリ版 v31</p>
     </div>
     </div></div>
   </section>
