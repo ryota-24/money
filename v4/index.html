@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 46</div>
+  <div class="ver-cursive" id="verTop">Version 47</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v46</p>
+      <p class="note" id="appVer">アプリ版 v47</p>
     </div>
     </div></div>
   </section>
@@ -353,7 +353,7 @@
       <div id="cardList"></div>
     </div>
     <div class="card">
-      <h2>立て替え・割り勘</h2>
+      <h2>割り勘</h2>
       <div class="total-banner">
         <div><div class="t-label">返してもらう分 合計</div><div class="t-sub" id="shareCount"></div></div>
         <div class="t-amt num" id="shareTotal">—</div>
@@ -363,10 +363,11 @@
       <label>内容（メモ）</label>
       <input type="text" id="shareMemo" placeholder="例：旅行のホテル代">
       <div class="form-row">
-        <div><label>立て替えた金額（円）</label><input type="number" id="shareAmount" inputmode="numeric" placeholder="0"></div>
+        <div><label>合計金額（円）</label><input type="number" id="shareAmount" inputmode="numeric" placeholder="0"></div>
         <div><label>相手の負担</label><select id="shareRatio"><option value="0.5">半分（割り勘）</option><option value="1">全額（相手の分を立て替え）</option><option value="0.3333">3分の1</option><option value="0.25">4分の1</option></select></div>
       </div>
-      <button class="primary" id="shareSave">立て替えを記録する</button>
+      <button class="primary" id="shareSave">割り勘を記録する</button>
+      <button class="ghost" id="shareCancel" style="display:none">編集をやめる</button>
       <div id="shareList" style="margin-top:8px"></div>
       <p class="note">返してもらう分は「結果的に残るお金」には入れていません。「返してもらった」を押すと口座残高に足されます。</p>
     </div>
@@ -934,7 +935,7 @@ function renderHome() {
     var sl = $('shareList'); sl.innerHTML = '';
     S.shares.slice().reverse().forEach(function(x) {
       var row = document.createElement('div'); row.className = 'item' + (x.settled ? ' paid' : '');
-      row.innerHTML = '<div class="grow"><div class="name">' + esc(x.who) + ' ／ ' + esc(x.memo || '') + '</div><div class="meta">' + dateLabel(x.date) + ' 立て替え ' + yen(x.amount) + '</div></div><div class="amt num">' + yen(x.owed) + '</div>';
+      row.innerHTML = '<div class="grow"><div class="name">' + esc(x.who) + ' ／ ' + esc(x.memo || '') + '</div><div class="meta">' + dateLabel(x.date) + ' 合計 ' + yen(x.amount) + ' ／ 相手の負担 ' + yen(x.owed) + '</div></div><div class="amt num">' + yen(x.owed) + '</div>';
       var bc = document.createElement('div'); bc.className = 'btn-col';
       if (!x.settled) {
         var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = '返してもらった';
@@ -948,9 +949,19 @@ function renderHome() {
         });
         bc.appendChild(bt);
       }
+      var be = document.createElement('button'); be.className = 'small'; be.textContent = '編集';
+      be.addEventListener('click', function() {
+        editingShareId = x.id;
+        $('shareWho').value = x.who; $('shareMemo').value = x.memo || '';
+        $('shareAmount').value = x.amount;
+        $('shareSave').textContent = '割り勘を更新する';
+        $('shareCancel').style.display = '';
+        $('shareWho').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      bc.appendChild(be);
       var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
       bd.addEventListener('click', function() {
-        if (!confirm('この立て替え記録を削除しますか？')) return;
+        if (!confirm('この割り勘記録を削除しますか？')) return;
         S.shares = S.shares.filter(function(y) { return y.id !== x.id; });
         save(); renderAll();
       });
@@ -1272,13 +1283,28 @@ function renderCredit() {
     }
   });
 }
+var editingShareId = null;
+$('shareCancel').addEventListener('click', function() {
+  editingShareId = null;
+  $('shareWho').value = ''; $('shareMemo').value = ''; $('shareAmount').value = '';
+  $('shareSave').textContent = '割り勘を記録する';
+  $('shareCancel').style.display = 'none';
+});
 $('shareSave').addEventListener('click', function() {
   var who = $('shareWho').value.trim(), memo = $('shareMemo').value.trim();
   var amount = num($('shareAmount').value), ratio = parseFloat($('shareRatio').value) || 0.5;
   if (!who) { alert('相手を入力してください'); return; }
   if (amount <= 0) { alert('金額を入力してください'); return; }
   if (!Array.isArray(S.shares)) S.shares = [];
-  S.shares.push({ id: uid(), who: who, memo: memo, amount: amount, owed: Math.round(amount * ratio), date: todayStr(), settled: false });
+  if (editingShareId) {
+    var target = S.shares.find(function(y) { return y.id === editingShareId; });
+    if (target) { target.who = who; target.memo = memo; target.amount = amount; target.owed = Math.round(amount * ratio); }
+    editingShareId = null;
+    $('shareSave').textContent = '割り勘を記録する';
+    $('shareCancel').style.display = 'none';
+  } else {
+    S.shares.push({ id: uid(), who: who, memo: memo, amount: amount, owed: Math.round(amount * ratio), date: todayStr(), settled: false });
+  }
   $('shareMemo').value = ''; $('shareAmount').value = '';
   save(); renderAll();
 });
