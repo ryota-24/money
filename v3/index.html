@@ -150,7 +150,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 48</div>
+  <div class="ver-cursive" id="verTop">Version 49</div>
   <div class="today" id="todayLabel"></div>
 </header>
 <main>
@@ -205,7 +205,7 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v48</p>
+      <p class="note" id="appVer">アプリ版 v49</p>
     </div>
     </div></div>
   </section>
@@ -754,6 +754,15 @@ function cashEvents(days) {
   }
   S.bills.filter(function(b) { return !b.paid; }).forEach(function(b) {
     add(debitDate(b.debit), -num(b.amount), b.card + ' 確定額');
+  });
+  /* クレカ払いの割り勘は、引き落とし月に支払いとして計上する */
+  (Array.isArray(S.shares) ? S.shares : []).forEach(function(x) {
+    var debit = x.debit;
+    if (!debit && x.card === undefined && x.date) {
+      var dp = x.date.split('-').map(Number);
+      debit = ymOf(new Date(dp[0], dp[1], 1));
+    }
+    if (debit) add(debitDate(debit), -num(x.amount), '割り勘 ' + (x.memo || x.who));
   });
   var grouped = {};
   S.cards.filter(function(x) { return !x.paid && !billFor(x.card, x.debit); }).forEach(function(x) {
