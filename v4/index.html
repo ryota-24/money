@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 60</div>
+  <div class="ver-cursive" id="verTop">Version 61</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -175,6 +175,11 @@
     <div class="card">
       <h2>「結果的に残るお金」の内訳</h2>
       <div id="calcBreakdown"></div>
+    </div>
+    <div class="card">
+      <h2>年間で残るお金（1年分）</h2>
+      <div id="annualCalc"></div>
+      <p class="note">定期収入とボーナスから、固定費と奨学金を引いた見込み。クレカの変動支出（買い物・旅行など）は含みません。オルカン積立は固定費に含むので、その分は投資に回っています。</p>
     </div>
     <div class="card" id="motivationCard">
       <h2>貯金モチベーション</h2>
@@ -1027,6 +1032,26 @@ function renderHome() {
       html += '<div class="item"><div class="grow"><div class="name">' + (payDate.getMonth() + 1) + '/' + payDate.getDate() + ' 給与の直前に残る見込み</div><div class="meta">' + (bal >= 0 ? '給与まで持つ' : '給与まで持たない') + '</div></div><div class="amt num" style="color:' + (bal >= 0 ? '#16a34a' : '#dc2626') + '"><b>' + yen(bal) + '</b></div></div>';
     }
     $('calcBreakdown').innerHTML = html;
+    (function() {
+      var incY = 0;
+      (Array.isArray(S.incomes) ? S.incomes : []).forEach(function(x) {
+        if (x.freq === 'bonus') incY += num(x.amount) * ((Array.isArray(x.months) && x.months.length) ? x.months.length : 2);
+        else incY += num(x.amount) * 12;
+      });
+      var fixedY = 0;
+      (Array.isArray(S.fixed) ? S.fixed : []).forEach(function(f) { fixedY += num(f.amount) * 12; });
+      var schY = (S.scholar && num(S.scholar.monthly)) ? num(S.scholar.monthly) * 12 : 0;
+      var rest = incY - fixedY - schY;
+      var row = function(label, amt, bold, color) {
+        return '<div class="item"><div class="grow"><div class="name">' + (bold ? '<b>' + label + '</b>' : label) + '</div></div><div class="amt num"' + (color ? ' style="color:' + color + '"' : '') + '>' + (bold ? '<b>' + yen(amt) + '</b>' : yen(amt)) + '</div></div>';
+      };
+      $('annualCalc').innerHTML =
+        row('収入（給与・ボーナス等）', incY, false, '#16a34a') +
+        row('固定費', -fixedY, false, '#dc2626') +
+        (schY ? row('奨学金', -schY, false, '#dc2626') : '') +
+        row('年間で残るお金', rest, true, rest >= 0 ? '#2563eb' : '#dc2626') +
+        row('月平均', Math.round(rest / 12), false, null);
+    })();
   })();
   (function() {
     var now = new Date();
@@ -1835,6 +1860,8 @@ if ('serviceWorker' in navigator) {
       userPressed = true;
       showUpdate('更新を確認しています…', true);
       reg.update().then(function() {
+        var w = reg.waiting || reg.installing;
+        if (w) w.postMessage({ type: 'SKIP_WAITING' });
         setTimeout(function() {
           if (!reloading && !reg.installing && !reg.waiting) {
             userPressed = false;
