@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 63</div>
+  <div class="ver-cursive" id="verTop">Version 64</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -498,6 +498,15 @@
       <button class="ghost" id="fixedCancel" style="display:none">編集をやめる</button>
     </div>
     <div class="card">
+      <h2>通勤交通費（自動）</h2>
+      <p class="note">JR香椎〜博多 片道270円。平日に往復540円を自動で計上し、翌月26日のカード引き落としとしてホームの計算から引かれます。土日と祝日は除きます。有給や休みの日は下に入れてください（1行に1日、例：2026-12-28）。</p>
+      <label>片道運賃（円）</label>
+      <input type="number" id="transportFare" inputmode="numeric" placeholder="270">
+      <label>有給・休みの日</label>
+      <textarea id="transportOff" rows="4" placeholder="2026-12-28"></textarea>
+      <button class="primary" id="transportSave">保存する</button>
+    </div>
+    <div class="card">
       <h2>固定費一覧</h2>
       <div id="fixedList"></div>
     </div>
@@ -584,6 +593,7 @@ function sampleData() {
 var S;
 function normalizeState() { if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.shares)) S.shares = []; if (!Array.isArray(S.incomes)) S.incomes = []; if (typeof S.reserve !== 'number') S.reserve = 0;
   if (typeof S.dailyBudget !== 'number') S.dailyBudget = 0;
+  if (!S.transport || typeof S.transport !== 'object') S.transport = { on: true, fare: 270, off: ['2026-12-28','2026-12-29','2026-12-30','2026-12-31'] };
   if (!S.scholar || typeof S.scholar !== 'object') {
     S.scholar = { balance: S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0),
       monthly: 0, rate: 0, day: 27, accountId: '', remaining: 0, lastApplied: ymOf(new Date()) };
@@ -812,6 +822,28 @@ function cashEvents(days) {
     monthlyDates(num(S.scholar.day), null).forEach(function(d) {
       if (S.scholar.lastApplied && S.scholar.lastApplied === ymOf(d)) return;
       add(d, -schMonthly(), '奨学金返済');
+    });
+  }
+  /* 通勤交通費：平日（祝日・有給を除く）に往復分を計上し、翌月26日に引き落とし */
+  if (S.transport && S.transport.on && num(S.transport.fare) > 0) {
+    var holidays = {'2026-01-01':1,'2026-01-12':1,'2026-02-11':1,'2026-02-23':1,'2026-03-20':1,'2026-04-29':1,'2026-05-03':1,'2026-05-04':1,'2026-05-05':1,'2026-05-06':1,'2026-07-20':1,'2026-08-11':1,'2026-09-21':1,'2026-09-22':1,'2026-09-23':1,'2026-10-12':1,'2026-11-03':1,'2026-11-23':1,
+    '2027-01-01':1,'2027-01-11':1,'2027-02-11':1,'2027-02-23':1,'2027-03-21':1,'2027-03-22':1,'2027-04-29':1,'2027-05-03':1,'2027-05-04':1,'2027-05-05':1,'2027-07-19':1,'2027-08-11':1,'2027-09-20':1,'2027-09-23':1,'2027-10-11':1,'2027-11-03':1,'2027-11-23':1};
+    var off = {}; (S.transport.off || []).forEach(function(d) { off[d] = 1; });
+    var byDebit = {};
+    for (var ti = 1; ti <= days; ti++) {
+      var td = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ti);
+      var dow = td.getDay();
+      if (dow === 0 || dow === 6) continue;
+      var tkey = ymOf(td) + '-' + pad(td.getDate());
+      if (holidays[tkey] || off[tkey]) continue;
+      var debit = cardDebitDate(td.getFullYear(), td.getMonth() + 1);
+      var dk = ymOf(debit);
+      byDebit[dk] = byDebit[dk] || { date: debit, days: 0 };
+      byDebit[dk].days++;
+    }
+    Object.keys(byDebit).forEach(function(dk) {
+      var g = byDebit[dk];
+      add(g.date, -num(S.transport.fare) * 2 * g.days, '通勤交通費（' + g.days + '日分）');
     });
   }
   return ev.sort(function(a, b) { return a.date - b.date; });
@@ -1667,6 +1699,10 @@ document.querySelectorAll('#fixedPaySeg button').forEach(function(b) {
   });
 });
 function renderFixed() {
+  if (S.transport) {
+    if (document.activeElement !== $('transportFare')) $('transportFare').value = num(S.transport.fare) || '';
+    if (document.activeElement !== $('transportOff')) $('transportOff').value = (S.transport.off || []).join('\n');
+  }
   $('fixedTotal').textContent = yen(fixedTotal());
   $('fixedAnnual').textContent = '年間換算 ' + yen(fixedTotal() * 12);
   var list = $('fixedList'); list.innerHTML = '';
@@ -1703,6 +1739,12 @@ function resetFixedForm() {
   $('fixedName').value = ''; $('fixedAmount').value = ''; $('fixedDay').value = ''; $('fixedCard').value = '';
   $('fixedFormTitle').textContent = '固定費を追加'; $('fixedSave').textContent = '追加する'; $('fixedCancel').style.display = 'none';
 }
+$('transportSave').addEventListener('click', function() {
+  S.transport = { on: true, fare: Math.max(0, num($('transportFare').value)),
+    off: $('transportOff').value.split(/\s+/).filter(function(x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); }) };
+  save(); renderAll();
+  alert('通勤交通費の設定を保存しました');
+});
 $('fixedSave').addEventListener('click', function() {
   var name = $('fixedName').value.trim(), amount = num($('fixedAmount').value), day = num($('fixedDay').value);
   if (!name) { alert('項目名を入力してください'); return; }
