@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 61</div>
+  <div class="ver-cursive" id="verTop">Version 62</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -498,6 +498,13 @@
       <button class="ghost" id="fixedCancel" style="display:none">編集をやめる</button>
     </div>
     <div class="card">
+      <h2>生活費の見込み</h2>
+      <p class="note">外食・日用品・交通費など、毎月だいたい使う変動費。ホームの「結果的に残るお金」から、今月は残り日数分、来月は1ヶ月分が引かれます。0にすると引きません。</p>
+      <label>月額（円）</label>
+      <input type="number" id="livingEstimate" inputmode="numeric" placeholder="例：50000">
+      <button class="primary" id="livingEstimateSave">保存する</button>
+    </div>
+    <div class="card">
       <h2>固定費一覧</h2>
       <div id="fixedList"></div>
     </div>
@@ -584,6 +591,7 @@ function sampleData() {
 var S;
 function normalizeState() { if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.shares)) S.shares = []; if (!Array.isArray(S.incomes)) S.incomes = []; if (typeof S.reserve !== 'number') S.reserve = 0;
   if (typeof S.dailyBudget !== 'number') S.dailyBudget = 0;
+  if (typeof S.livingEstimate !== 'number') S.livingEstimate = 50000;
   if (!S.scholar || typeof S.scholar !== 'object') {
     S.scholar = { balance: S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0),
       monthly: 0, rate: 0, day: 27, accountId: '', remaining: 0, lastApplied: ymOf(new Date()) };
@@ -760,7 +768,11 @@ function cashEvents(days) {
   }
   S.incomes.forEach(function(x) {
     monthlyDates(num(x.day), x.freq === 'bonus' ? (x.months && x.months.length ? x.months : [6, 12]) : null)
-      .forEach(function(d) { add(d, num(x.amount), x.name); });
+      .forEach(function(d) {
+        /* 口座に反映済みの月は残高に入っているので二重に足さない */
+        if (x.lastAppliedYm && x.lastAppliedYm === ymOf(d)) return;
+        add(d, num(x.amount), x.name);
+      });
   });
   S.fixed.forEach(function(x) {
     if (x.pay === 'card') {
@@ -805,7 +817,19 @@ function cashEvents(days) {
     add(debitDate(parts[1]), -grouped[key], parts[0] + ' 利用分');
   });
   if (schMonthly() > 0) {
-    monthlyDates(num(S.scholar.day), null).forEach(function(d) { add(d, -schMonthly(), '奨学金返済'); });
+    monthlyDates(num(S.scholar.day), null).forEach(function(d) {
+      if (S.scholar.lastApplied && S.scholar.lastApplied === ymOf(d)) return;
+      add(d, -schMonthly(), '奨学金返済');
+    });
+  }
+  /* 生活費見込み：今月は残り日数分、来月以降は1ヶ月分を引く */
+  if (num(S.livingEstimate) > 0) {
+    for (var lk = 0; lk < 5; lk++) {
+      var lend = new Date(now.getFullYear(), now.getMonth() + lk + 1, 0);
+      var lamt = num(S.livingEstimate);
+      if (lk === 0) lamt = Math.round(lamt * (lend.getDate() - now.getDate() + 1) / lend.getDate());
+      add(lend, -lamt, '生活費見込み');
+    }
   }
   return ev.sort(function(a, b) { return a.date - b.date; });
 }
@@ -1660,6 +1684,7 @@ document.querySelectorAll('#fixedPaySeg button').forEach(function(b) {
   });
 });
 function renderFixed() {
+  if (document.activeElement !== $('livingEstimate')) $('livingEstimate').value = num(S.livingEstimate) || '';
   $('fixedTotal').textContent = yen(fixedTotal());
   $('fixedAnnual').textContent = '年間換算 ' + yen(fixedTotal() * 12);
   var list = $('fixedList'); list.innerHTML = '';
@@ -1696,6 +1721,11 @@ function resetFixedForm() {
   $('fixedName').value = ''; $('fixedAmount').value = ''; $('fixedDay').value = ''; $('fixedCard').value = '';
   $('fixedFormTitle').textContent = '固定費を追加'; $('fixedSave').textContent = '追加する'; $('fixedCancel').style.display = 'none';
 }
+$('livingEstimateSave').addEventListener('click', function() {
+  S.livingEstimate = Math.max(0, num($('livingEstimate').value));
+  save(); renderAll();
+  alert('生活費見込みを月' + yen(S.livingEstimate) + 'にしました');
+});
 $('fixedSave').addEventListener('click', function() {
   var name = $('fixedName').value.trim(), amount = num($('fixedAmount').value), day = num($('fixedDay').value);
   if (!name) { alert('項目名を入力してください'); return; }
