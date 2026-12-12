@@ -1,4 +1,4 @@
-const CACHE = 'kakei-v4-v62';
+const CACHE = 'kakei-v4-v63';
 const ASSETS = ['./', './index.html', './manifest.webmanifest'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))));
