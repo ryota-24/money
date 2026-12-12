@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 65</div>
+  <div class="ver-cursive" id="verTop">Version 67</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -1456,6 +1456,24 @@ function renderCredit() {
     bc.appendChild(bt); bc.appendChild(bd); row.appendChild(bc);
     bl.appendChild(row);
     if (!b.paid) {
+      /* 照合：確定額と、含まれている明細・固定費・割り勘の合計との差額を常に出す */
+      var entriesIn = S.cards.filter(function(x) { return !x.paid && x.debit === b.debit && x.card === b.card && x.inBill; })
+        .reduce(function(a, x) { return a + num(x.amount); }, 0);
+      var fixedIn = S.fixed.filter(function(x) { return x.pay === 'card' && !(b.includedFixed && b.includedFixed[x.id] === false); })
+        .reduce(function(a, x) { return a + num(x.amount); }, 0);
+      var sharesIn = (S.shares || []).filter(function(x) { return x.byCard && x.debit === b.debit; })
+        .reduce(function(a, x) { return a + num(x.amount); }, 0);
+      var detailTotal = entriesIn + fixedIn + sharesIn;
+      var diff = num(b.amount) - detailTotal;
+      var rec = document.createElement('div'); rec.className = 'item';
+      var diffText = diff === 0 ? '差額 0円（ぴったり合っとる）'
+        : (diff > 0 ? '差額 +' + yen(diff) + '（未入力の利用分）'
+                    : '差額 ' + yen(diff) + '（明細が確定額より多い。二重入力か、含まれていない明細を疑う）');
+      rec.innerHTML = '<div class="grow"><div class="name">照合</div><div class="meta">確定額 ' + yen(b.amount) +
+        ' ／ 明細合計 ' + yen(detailTotal) + '（明細 ' + yen(entriesIn) + '＋固定費 ' + yen(fixedIn) + '＋割り勘 ' + yen(sharesIn) + '）<br>' + diffText + '</div></div>';
+      bl.appendChild(rec);
+    }
+    if (!b.paid) {
       var cardFixed = S.fixed.filter(function(x) { return x.pay === 'card'; });
       if (cardFixed.length) {
         var wrap = document.createElement('div');
@@ -1476,6 +1494,25 @@ function renderCredit() {
           wrap.appendChild(line);
         });
         bl.appendChild(wrap);
+      }
+      /* 毎日加算される交通費は、確定額への含みを1ボタンでまとめて切り替える */
+      var tEntries = S.cards.filter(function(x) {
+        return x.id && x.id.indexOf('transport-') === 0 && !x.paid && x.debit === b.debit && x.card === b.card;
+      });
+      if (tEntries.length) {
+        var tIncluded = tEntries.every(function(x) { return !!x.inBill; });
+        var tTotal = tEntries.reduce(function(a, x) { return a + num(x.amount); }, 0);
+        var tLine = document.createElement('div'); tLine.className = 'item';
+        tLine.innerHTML = '<div class="grow"><div class="name">通勤交通費（' + tEntries.length + '日分）</div><div class="meta">' + yen(tTotal) + ' ／ ' + (tIncluded ? '確定額に含まれている' : '含まれていない（別に引かれます）') + '</div></div>';
+        var tTg = document.createElement('button');
+        tTg.className = 'small ' + (tIncluded ? 'blue' : '');
+        tTg.textContent = tIncluded ? '含まれている' : '含まれていない';
+        tTg.addEventListener('click', function() {
+          tEntries.forEach(function(x) { x.inBill = !tIncluded; });
+          save(); renderAll();
+        });
+        tLine.appendChild(tTg);
+        bl.appendChild(tLine);
       }
     }
   });
@@ -1750,8 +1787,13 @@ function resetFixedForm() {
   $('fixedFormTitle').textContent = '固定費を追加'; $('fixedSave').textContent = '追加する'; $('fixedCancel').style.display = 'none';
 }
 $('transportSave').addEventListener('click', function() {
-  S.transport = { on: true, fare: Math.max(0, num($('transportFare').value)),
-    off: $('transportOff').value.split(/\s+/).filter(function(x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); }) };
+  var off = $('transportOff').value.split(/\s+/).filter(function(x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); });
+  S.transport = { on: true, fare: Math.max(0, num($('transportFare').value)), off: off,
+    lastAdded: S.transport ? S.transport.lastAdded : undefined };
+  /* 後から有給・休みを入れた日は、加算済みの交通費も取り消す */
+  S.cards = S.cards.filter(function(x) {
+    return !(x.id && x.id.indexOf('transport-') === 0 && !x.paid && off.indexOf(x.date) >= 0);
+  });
   save(); renderAll();
   alert('通勤交通費の設定を保存しました');
 });
