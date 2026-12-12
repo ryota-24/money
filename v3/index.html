@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 68</div>
+  <div class="ver-cursive" id="verTop">Version 69</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -835,6 +835,7 @@ function cashEvents(days) {
   });
   /* クレカ払いの割り勘は、引き落とし月に支払いとして計上する */
   (Array.isArray(S.shares) ? S.shares : []).forEach(function(x) {
+    if (x.inBill) return;
     var debit = x.debit;
     if (!debit && x.card === undefined && x.date) {
       var dp = x.date.split('-').map(Number);
@@ -1048,6 +1049,7 @@ function cardDebitTotal(ym) {
   if (bill) t += num(bill.amount);
   S.cards.forEach(function(x) { if (x.debit === ym && !x.paid && !x.inBill) t += num(x.amount); });
   (Array.isArray(S.shares) ? S.shares : []).forEach(function(x) {
+    if (x.inBill) return;
     var debit = x.debit;
     if (!debit && x.card === undefined && x.date) { var dp = x.date.split('-').map(Number); debit = ymOf(new Date(dp[0], dp[1], 1)); }
     if (debit === ym) t += num(x.amount);
@@ -1151,6 +1153,13 @@ function renderHome() {
         $('shareWho').scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
       bc.appendChild(be);
+      if (x.debit) {
+        var bi2 = document.createElement('button');
+        bi2.className = 'small ' + (x.inBill ? 'blue' : '');
+        bi2.textContent = x.inBill ? '確定額に含まれている' : '確定額に含まれていない';
+        bi2.addEventListener('click', function() { x.inBill = !x.inBill; save(); renderAll(); });
+        bc.appendChild(bi2);
+      }
       var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
       bd.addEventListener('click', function() {
         if (!confirm('この割り勘記録を削除しますか？')) return;
@@ -1482,7 +1491,7 @@ function renderCredit() {
         .reduce(function(a, x) { return a + num(x.amount); }, 0);
       var fixedIn = S.fixed.filter(function(x) { return x.pay === 'card' && !(b.includedFixed && b.includedFixed[x.id] === false); })
         .reduce(function(a, x) { return a + num(x.amount); }, 0);
-      var sharesIn = (S.shares || []).filter(function(x) { return x.byCard && x.debit === b.debit; })
+      var sharesIn = (S.shares || []).filter(function(x) { return x.inBill && x.debit === b.debit; })
         .reduce(function(a, x) { return a + num(x.amount); }, 0);
       var detailTotal = entriesIn + fixedIn + sharesIn;
       var diff = num(b.amount) - detailTotal;
@@ -1534,6 +1543,23 @@ function renderCredit() {
         });
         tLine.appendChild(tTg);
         bl.appendChild(tLine);
+      }
+      /* 割り勘も確定額への含みをまとめて切り替える */
+      var sEntries = (S.shares || []).filter(function(x) { return x.debit === b.debit; });
+      if (sEntries.length) {
+        var sIncluded = sEntries.every(function(x) { return !!x.inBill; });
+        var sTotal = sEntries.reduce(function(a, x) { return a + num(x.amount); }, 0);
+        var sLine = document.createElement('div'); sLine.className = 'item';
+        sLine.innerHTML = '<div class="grow"><div class="name">割り勘（' + sEntries.length + '件）</div><div class="meta">' + yen(sTotal) + ' ／ ' + (sIncluded ? '確定額に含まれている' : '含まれていない（別に引かれます）') + '</div></div>';
+        var sTg = document.createElement('button');
+        sTg.className = 'small ' + (sIncluded ? 'blue' : '');
+        sTg.textContent = sIncluded ? '含まれている' : '含まれていない';
+        sTg.addEventListener('click', function() {
+          sEntries.forEach(function(x) { x.inBill = !sIncluded; });
+          save(); renderAll();
+        });
+        sLine.appendChild(sTg);
+        bl.appendChild(sLine);
       }
     }
   });
