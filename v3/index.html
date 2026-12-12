@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 67</div>
+  <div class="ver-cursive" id="verTop">Version 68</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -348,7 +348,8 @@
       <button class="ghost" id="cardCancel" style="display:none">編集をやめる</button>
     </div>
     <div class="card">
-      <h2>確定した請求額を入れる</h2>
+      <h2>確定した請求額</h2>
+      <div id="billList" style="margin-bottom:12px"></div>
       <p class="note">カード会社から確定した請求額が分かっている月は、ここに合計額を入れてください。そのカード・その引き落とし月の明細は「確定額に含まれる」扱いになり、二重に数えません。</p>
       <p class="note">カード：<b class="card-name-label">Olive Gold</b></p>
       <input type="hidden" id="billCard">
@@ -357,7 +358,7 @@
         <div><label>確定額（円）</label><input type="number" id="billAmount" inputmode="numeric" placeholder="0"></div>
       </div>
       <button class="primary" id="billSave">確定額を追加する</button>
-      <div id="billList" style="margin-top:8px"></div>
+      <button class="ghost" id="billCancel" style="display:none">編集をやめる</button>
     </div>
     <div class="card">
       <h2>カードの設定</h2>
@@ -1424,7 +1425,19 @@ function renderCredit() {
   var list = $('cardList'); list.innerHTML = '';
   var sorted = unpaid.slice().sort(function(a, b) { return (a.debit + a.date) < (b.debit + b.date) ? -1 : 1; });
   if (!sorted.length) list.innerHTML = '<div class="empty">未払いの明細はありません。</div>';
-  sorted.forEach(function(x) { list.appendChild(cardRow(x, false)); });
+  var lastDebit = '';
+  sorted.forEach(function(x) {
+    if (x.debit !== lastDebit) {
+      lastDebit = x.debit;
+      var sub = sorted.filter(function(y) { return y.debit === x.debit; })
+        .reduce(function(a, y) { return a + num(y.amount); }, 0);
+      var head = document.createElement('p'); head.className = 'note';
+      head.style.cssText = 'font-weight:700;margin:12px 0 4px';
+      head.textContent = ymLabel(x.debit) + '引き落とし分　明細合計 ' + yen(sub);
+      list.appendChild(head);
+    }
+    list.appendChild(cardRow(x, false));
+  });
   var pl = $('cardPaidList'); pl.innerHTML = '';
   var paid = S.cards.filter(function(x) { return x.paid; });
   if (!paid.length) pl.innerHTML = '<div class="empty">支払い済みの明細はありません。</div>';
@@ -1453,7 +1466,15 @@ function renderCredit() {
       S.bills = S.bills.filter(function(y) { return y.id !== b.id; });
       save(); renderAll();
     });
-    bc.appendChild(bt); bc.appendChild(bd); row.appendChild(bc);
+    var be = document.createElement('button'); be.className = 'small'; be.textContent = '編集';
+    be.addEventListener('click', function() {
+      editBillId = b.id;
+      $('billDebit').value = b.debit; $('billAmount').value = num(b.amount);
+      $('billSave').textContent = '確定額を更新する'; $('billCancel').style.display = '';
+      $('billAmount').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('billAmount').focus();
+    });
+    bc.appendChild(be); bc.appendChild(bt); bc.appendChild(bd); row.appendChild(bc);
     bl.appendChild(row);
     if (!b.paid) {
       /* 照合：確定額と、含まれている明細・固定費・割り勘の合計との差額を常に出す */
@@ -1558,10 +1579,24 @@ $('cardNameSave').addEventListener('click', function() {
   save(); renderAll();
   alert('カード名を「' + name + '」に変更しました');
 });
+var editBillId = null;
+$('billCancel').addEventListener('click', function() {
+  editBillId = null; $('billAmount').value = '';
+  $('billSave').textContent = '確定額を追加する'; $('billCancel').style.display = 'none';
+});
 $('billSave').addEventListener('click', function() {
   var card = $('billCard').value.trim(), amount = num($('billAmount').value), debit = $('billDebit').value || nextMonthStr();
   if (!card) { alert('カード名を入力してください'); return; }
   if (amount <= 0) { alert('確定額を入力してください'); return; }
+  if (editBillId) {
+    var target = S.bills.filter(function(y) { return y.id === editBillId; })[0];
+    if (target) { target.amount = amount; target.debit = debit; }
+    editBillId = null;
+    $('billSave').textContent = '確定額を追加する'; $('billCancel').style.display = 'none';
+    $('billAmount').value = '';
+    save(); renderAll();
+    return;
+  }
   var existing = billFor(card, debit);
   if (existing) {
     if (!confirm(card + 'の' + ymLabel(debit) + '引き落とし分は既に確定額が入っています。上書きしますか？')) return;
