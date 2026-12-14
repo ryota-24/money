@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 71</div>
+  <div class="ver-cursive" id="verTop">Version 72</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -211,8 +211,11 @@
       <h2>データ管理</h2>
       <button class="primary" id="btnSendSennin">仙人にデータを送ってチェックしてもらう</button>
       <button class="ghost" id="btnExport">JSONを書き出す（バックアップ）</button>
-      <button class="ghost" id="btnImport">JSONから復元する</button>
+      <button class="ghost" id="btnImport">JSONファイルから復元する</button>
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+      <label>JSONを直接貼り付け</label>
+      <textarea id="importText" rows="5" placeholder="仙人からもらったJSONをここに貼ってください" style="width:100%;box-sizing:border-box"></textarea>
+      <button class="primary" id="btnImportText">貼り付けたJSONを取り込む</button>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
       <p class="note" id="appVer">アプリ版 v58</p>
@@ -1898,14 +1901,22 @@ $('btnExport').addEventListener('click', function() {
   setTimeout(function() { URL.revokeObjectURL(a.href); }, 2000);
 });
 $('btnImport').addEventListener('click', function() { $('importFile').click(); });
-$('importFile').addEventListener('change', function() {
-  var f = this.files && this.files[0];
-  this.value = '';
-  if (!f) return;
-  var reader = new FileReader();
-  reader.onload = function() {
+function importDataText(text) {
     try {
-      var d = JSON.parse(reader.result);
+      var d = JSON.parse(text);
+      /* 週次NISA更新JSON（{"nisaH":[...]}）は評価額だけを更新する */
+      if (d && Array.isArray(d.nisaH) && !Array.isArray(d.accounts)) {
+        if (!confirm('NISAの評価額だけを読み込んだ内容で更新しますか？他のデータはそのままです。')) return;
+        d.nisaH.forEach(function(x) {
+          var found = null;
+          S.nisa.forEach(function(y) { if (!found && (y.id === x.id || y.name === x.n)) found = y; });
+          if (found) found.value = num(x.bal);
+          else S.nisa.push({ id: x.id || uid(), name: x.n || '', frame: 'つみたて', principal: num(x.bal), value: num(x.bal) });
+        });
+        save(); renderAll();
+        alert('NISA評価額を更新しました');
+        return;
+      }
       /* NISA＋奨学金の合体JSONは、両方を一度に置き換える */
       if (d && Array.isArray(d.nisa) && d.scholar && typeof d.scholar === 'object' && !Array.isArray(d.accounts)) {
         if (!confirm('NISAの保有銘柄と奨学金の設定・残高を、読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
@@ -1972,7 +1983,18 @@ $('importFile').addEventListener('change', function() {
       S = d; normalizeState(); save(); resetBankForm(); resetIncomeForm(); resetCardForm(); resetNisaForm(); resetFixedForm(); renderAll();
       alert('復元しました');
     } catch (e) { alert('読み込めませんでした：' + e.message); }
-  };
+}
+$('btnImportText').addEventListener('click', function() {
+  var text = $('importText').value.trim();
+  if (!text) { alert('JSONを貼り付けてください'); return; }
+  importDataText(text);
+});
+$('importFile').addEventListener('change', function() {
+  var f = this.files && this.files[0];
+  this.value = '';
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function() { importDataText(reader.result); };
   reader.readAsText(f);
 });
 $('btnReset').addEventListener('click', function() {
