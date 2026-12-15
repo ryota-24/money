@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 72</div>
+  <div class="ver-cursive" id="verTop">Version 73</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -1960,6 +1960,16 @@ function importDataText(text) {
         S.scholar.balance = S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0);
         save(); renderAll();
         alert('奨学金を取り込みました');
+        return;
+      }
+      /* Vpass同期JSON（{"cardSync":{bills,cards,fixed}}）はクレカ関連だけを置き換える */
+      if (d && d.cardSync && !Array.isArray(d.accounts)) {
+        if (!confirm('クレカの確定額・明細・固定費を、読み込んだ内容で更新しますか？他のデータはそのままです。')) return;
+        if (Array.isArray(d.cardSync.bills)) S.bills = d.cardSync.bills;
+        if (Array.isArray(d.cardSync.cards)) S.cards = d.cardSync.cards;
+        if (Array.isArray(d.cardSync.fixed)) S.fixed = d.cardSync.fixed;
+        normalizeState(); save(); renderAll();
+        alert('クレカ情報を更新しました');
         return;
       }
       /* 部分JSON（固定費・収入など）は、その項目だけを置き換える */
