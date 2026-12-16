@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 73</div>
+  <div class="ver-cursive" id="verTop">Version 74</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -405,6 +405,14 @@
         <div><div class="t-label">NISA 評価額合計</div><div class="t-sub" id="nisaReturn"></div></div>
         <div class="t-amt num" id="nisaTotal">—</div>
       </div>
+    </div>
+    <div class="card">
+      <h2>資産配分</h2>
+      <div id="nisaPie"></div>
+    </div>
+    <div class="card">
+      <h2>評価額の推移</h2>
+      <div id="nisaLine"></div>
     </div>
     <div class="card">
       <h2 id="nisaFormTitle">銘柄を追加</h2>
@@ -1250,6 +1258,8 @@ function renderBank() {
     bc.appendChild(be); bc.appendChild(bd); row.appendChild(bc);
     list.appendChild(row);
   });
+  recordNisaHistory();
+  renderNisaCharts();
 }
 function resetBankForm() {
   editBankId = null;
@@ -1673,6 +1683,48 @@ document.querySelectorAll('#nisaFrameSeg button').forEach(function(b) {
     document.querySelectorAll('#nisaFrameSeg button').forEach(function(y) { y.classList.toggle('on', y === b); });
   });
 });
+
+var NISA_COLORS = ['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2','#db2777','#65a30d'];
+function shortNisaName(n){ return String(n||'').replace('eMAXIS Slim ','').replace('インデックス・ファンド','').replace('（オール・カントリー）',''); }
+function recordNisaHistory(){
+  if(!Array.isArray(S.nisaHistory)) S.nisaHistory=[];
+  var tot=nisaTotal(), pri=nisaPrincipal(); if(tot<=0) return;
+  var today=todayStr(), last=S.nisaHistory[S.nisaHistory.length-1];
+  if(last && last.date===today){ if(last.total!==tot||last.principal!==pri){ last.total=tot; last.principal=pri; save(); } }
+  else { S.nisaHistory.push({date:today,total:tot,principal:pri}); if(S.nisaHistory.length>400) S.nisaHistory=S.nisaHistory.slice(-400); save(); }
+}
+function renderNisaCharts(){
+  var tot=nisaTotal(), pie=$('nisaPie'), line=$('nisaLine');
+  if(!S.nisa.length||tot<=0){ pie.innerHTML='<div class="empty">銘柄がありません。</div>'; line.innerHTML='<div class="empty">データがありません。</div>'; return; }
+  var cx=80,cy=80,r=72,a0=-Math.PI/2,paths='',legend='';
+  S.nisa.forEach(function(x,i){
+    var frac=num(x.value)/tot, a1=a0+frac*Math.PI*2, col=NISA_COLORS[i%NISA_COLORS.length];
+    if(frac>=0.999){ paths+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+col+'"/>'; }
+    else if(frac>0){ var large=frac>0.5?1:0;
+      paths+='<path d="M'+cx+','+cy+' L'+(cx+r*Math.cos(a0)).toFixed(1)+','+(cy+r*Math.sin(a0)).toFixed(1)+' A'+r+','+r+' 0 '+large+' 1 '+(cx+r*Math.cos(a1)).toFixed(1)+','+(cy+r*Math.sin(a1)).toFixed(1)+' Z" fill="'+col+'" stroke="#fff" stroke-width="2"/>'; }
+    a0=a1;
+    legend+='<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px"><span style="width:12px;height:12px;border-radius:3px;background:'+col+';flex:none"></span><span style="flex:1">'+esc(shortNisaName(x.name))+'（'+esc(x.frame)+'）</span><b>'+(frac*100).toFixed(1)+'%</b></div>';
+  });
+  pie.innerHTML='<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 160 160" style="width:150px;height:150px;flex:none">'+paths+'</svg><div style="flex:1;min-width:180px">'+legend+'</div></div>';
+  var h=(Array.isArray(S.nisaHistory)?S.nisaHistory:[]).slice();
+  if(h.length<2){ line.innerHTML='<div class="empty">推移は記録が2日分たまると表示されます。毎週の更新で点が増えていきます。</div>'; return; }
+  var W=640,H=240,padL=8,padR=8,padT=18,padB=30;
+  var vals=h.map(function(x){return num(x.total);}).concat(h.map(function(x){return num(x.principal);}));
+  var mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals); if(mx===mn){mx+=1;mn-=1;}
+  var span=mx-mn; mn-=span*0.08; mx+=span*0.08;
+  function X(i){return padL+(W-padL-padR)*(h.length===1?0:i/(h.length-1));}
+  function Y(v){return padT+(H-padT-padB)*(1-(v-mn)/(mx-mn));}
+  function pts(key){return h.map(function(x,i){return X(i).toFixed(1)+','+Y(num(x[key])).toFixed(1);}).join(' ');}
+  var dots=h.map(function(x,i){return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(num(x.total)).toFixed(1)+'" r="4" fill="#2563eb"/>';}).join('');
+  var first=h[0], last=h[h.length-1];
+  line.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'
+    +'<polyline points="'+pts('principal')+'" fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="6 5"/>'
+    +'<polyline points="'+pts('total')+'" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+dots
+    +'<text x="'+padL+'" y="'+(H-8)+'" font-size="15" fill="#6b7280">'+esc(first.date.slice(5).replace('-','/'))+'</text>'
+    +'<text x="'+(W-padR)+'" y="'+(H-8)+'" font-size="15" fill="#6b7280" text-anchor="end">'+esc(last.date.slice(5).replace('-','/'))+'</text>'
+    +'<text x="'+(W-padR)+'" y="15" font-size="15" fill="#2563eb" text-anchor="end">'+yen(last.total)+'</text></svg>'
+    +'<div style="font-size:12px;color:#6b7280">青：評価額 ／ 灰色の点線：投資元本</div>';
+}
 function renderNisa() {
   var tot = nisaTotal(), pri = nisaPrincipal(), pl = tot - pri;
   $('nisaTotal').textContent = yen(tot);
@@ -1961,6 +2013,10 @@ function importDataText(text) {
         save(); renderAll();
         alert('奨学金を取り込みました');
         return;
+      }
+      if (d && Array.isArray(d.nisaHistory) && !Array.isArray(d.accounts)) {
+        S.nisaHistory = d.nisaHistory.filter(function(x){return x&&x.date;}).map(function(x){return {date:String(x.date),total:num(x.total),principal:num(x.principal)};});
+        save(); renderAll(); alert('NISAの推移データを取り込みました'); return;
       }
       /* Vpass同期JSON（{"cardSync":{bills,cards,fixed}}）はクレカ関連だけを置き換える */
       if (d && d.cardSync && !Array.isArray(d.accounts)) {
