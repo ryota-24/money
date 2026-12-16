@@ -154,7 +154,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 74</div>
+  <div class="ver-cursive" id="verTop">Version 75</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -444,6 +444,7 @@
         <div class="t-amt num" id="schBalance">—</div>
       </div>
       <p class="note" id="schNext"></p>
+      <div id="schInterest"></div>
     </div>
     <div class="card">
       <h2>返済の設定</h2>
@@ -456,6 +457,7 @@
         <div><label>引き落とし日（毎月）</label><select id="schSetDay" class="day-select"></select></div>
       </div>
       <div class="form-row">
+        <div><label>借りた総額（円）</label><input type="number" id="schSetOriginal" inputmode="numeric" placeholder="例：2400000"></div>
         <div><label>残り回数</label><input type="number" id="schSetRemaining" inputmode="numeric" placeholder="例：130"></div>
         <div><label>引き落とし口座</label><select id="schSetAccount"></select></div>
       </div>
@@ -1694,36 +1696,54 @@ function recordNisaHistory(){
   else { S.nisaHistory.push({date:today,total:tot,principal:pri}); if(S.nisaHistory.length>400) S.nisaHistory=S.nisaHistory.slice(-400); save(); }
 }
 function renderNisaCharts(){
-  var tot=nisaTotal(), pie=$('nisaPie'), line=$('nisaLine');
+  var tot=nisaTotal(), pri=nisaPrincipal(), pie=$('nisaPie'), line=$('nisaLine');
   if(!S.nisa.length||tot<=0){ pie.innerHTML='<div class="empty">銘柄がありません。</div>'; line.innerHTML='<div class="empty">データがありません。</div>'; return; }
-  var cx=80,cy=80,r=72,a0=-Math.PI/2,paths='',legend='';
+  /* 円グラフで分かること: どこに偏っているか。米国株の実質比率まで出す */
+  var cx=90,cy=90,r=78,inner=48,a0=-Math.PI/2,paths='',legend='',usAmt=0;
   S.nisa.forEach(function(x,i){
     var frac=num(x.value)/tot, a1=a0+frac*Math.PI*2, col=NISA_COLORS[i%NISA_COLORS.length];
-    if(frac>=0.999){ paths+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+col+'"/>'; }
+    var nm=String(x.name||'');
+    if(/S&P500|NASDAQ/.test(nm)) usAmt+=num(x.value);
+    else if(/全世界|オール・カントリー/.test(nm)) usAmt+=num(x.value)*0.638;
+    if(frac>=0.999){ paths+='<circle cx="'+cx+'" cy="'+cy+'" r="'+((r+inner)/2)+'" fill="none" stroke="'+col+'" stroke-width="'+(r-inner)+'"/>'; }
     else if(frac>0){ var large=frac>0.5?1:0;
-      paths+='<path d="M'+cx+','+cy+' L'+(cx+r*Math.cos(a0)).toFixed(1)+','+(cy+r*Math.sin(a0)).toFixed(1)+' A'+r+','+r+' 0 '+large+' 1 '+(cx+r*Math.cos(a1)).toFixed(1)+','+(cy+r*Math.sin(a1)).toFixed(1)+' Z" fill="'+col+'" stroke="#fff" stroke-width="2"/>'; }
+      function P(rr,a){return (cx+rr*Math.cos(a)).toFixed(1)+','+(cy+rr*Math.sin(a)).toFixed(1);}
+      paths+='<path d="M'+P(r,a0)+' A'+r+','+r+' 0 '+large+' 1 '+P(r,a1)+' L'+P(inner,a1)+' A'+inner+','+inner+' 0 '+large+' 0 '+P(inner,a0)+' Z" fill="'+col+'" stroke="#fff" stroke-width="2"/>'; }
     a0=a1;
-    legend+='<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px"><span style="width:12px;height:12px;border-radius:3px;background:'+col+';flex:none"></span><span style="flex:1">'+esc(shortNisaName(x.name))+'（'+esc(x.frame)+'）</span><b>'+(frac*100).toFixed(1)+'%</b></div>';
+    legend+='<div style="display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px"><span style="width:12px;height:12px;border-radius:3px;background:'+col+';flex:none"></span><span style="flex:1">'+esc(shortNisaName(x.name))+'<span style="color:#6b7280">（'+esc(x.frame)+'）</span></span><span style="color:#6b7280">'+yen(x.value)+'</span><b style="min-width:52px;text-align:right">'+(frac*100).toFixed(1)+'%</b></div>';
   });
-  pie.innerHTML='<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 160 160" style="width:150px;height:150px;flex:none">'+paths+'</svg><div style="flex:1;min-width:180px">'+legend+'</div></div>';
+  var usPct=tot>0?usAmt/tot*100:0;
+  pie.innerHTML='<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">'
+    +'<svg viewBox="0 0 180 180" style="width:160px;height:160px;flex:none">'+paths
+    +'<text x="90" y="84" text-anchor="middle" font-size="13" fill="#6b7280">評価額</text>'
+    +'<text x="90" y="106" text-anchor="middle" font-size="19" font-weight="700" fill="#111827">'+yen(tot)+'</text></svg>'
+    +'<div style="flex:1;min-width:200px">'+legend+'</div></div>'
+    +'<p class="note" style="margin-top:10px">米国株の実質比率は約<b>'+usPct.toFixed(0)+'%</b>（オルカンの中身の約64%が米国株のため）。銘柄は分かれていても、中身は米国に偏っています。新しい積立をオルカンだけにすると、この偏りは少しずつ薄まります。</p>';
+  /* 折れ線で分かること: 元本に対して増えた分（運用益）と、積立で元本が増えた分を分ける */
   var h=(Array.isArray(S.nisaHistory)?S.nisaHistory:[]).slice();
   if(h.length<2){ line.innerHTML='<div class="empty">推移は記録が2日分たまると表示されます。毎週の更新で点が増えていきます。</div>'; return; }
-  var W=640,H=240,padL=8,padR=8,padT=18,padB=30;
+  var W=640,H=260,padL=10,padR=10,padT=26,padB=34;
   var vals=h.map(function(x){return num(x.total);}).concat(h.map(function(x){return num(x.principal);}));
   var mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals); if(mx===mn){mx+=1;mn-=1;}
-  var span=mx-mn; mn-=span*0.08; mx+=span*0.08;
+  var span=mx-mn; mn-=span*0.1; mx+=span*0.1;
   function X(i){return padL+(W-padL-padR)*(h.length===1?0:i/(h.length-1));}
   function Y(v){return padT+(H-padT-padB)*(1-(v-mn)/(mx-mn));}
   function pts(key){return h.map(function(x,i){return X(i).toFixed(1)+','+Y(num(x[key])).toFixed(1);}).join(' ');}
-  var dots=h.map(function(x,i){return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(num(x.total)).toFixed(1)+'" r="4" fill="#2563eb"/>';}).join('');
-  var first=h[0], last=h[h.length-1];
-  line.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'
+  var area='M'+X(0).toFixed(1)+','+Y(num(h[0].total)).toFixed(1)+' '+h.map(function(x,i){return 'L'+X(i).toFixed(1)+','+Y(num(x.total)).toFixed(1);}).join(' ')
+    +' '+h.slice().reverse().map(function(x,j){var i=h.length-1-j;return 'L'+X(i).toFixed(1)+','+Y(num(x.principal)).toFixed(1);}).join(' ')+' Z';
+  var grid='';
+  for(var g=0;g<=2;g++){ var gv=mn+(mx-mn)*g/2, gy=Y(gv);
+    grid+='<line x1="'+padL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+gy.toFixed(1)+'" stroke="#eef2f7" stroke-width="1"/>'
+      +'<text x="'+padL+'" y="'+(gy-5).toFixed(1)+'" font-size="14" fill="#9ca3af">'+Math.round(gv/10000)+'万円</text>'; }
+  var dots=h.map(function(x,i){return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(num(x.total)).toFixed(1)+'" r="4.5" fill="#fff" stroke="#2563eb" stroke-width="2.5"/>';}).join('');
+  var first=h[0], last=h[h.length-1], gain=tot-pri, gainPct=pri>0?gain/pri*100:0;
+  line.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid
+    +'<path d="'+area+'" fill="rgba(37,99,235,0.12)"/>'
     +'<polyline points="'+pts('principal')+'" fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="6 5"/>'
     +'<polyline points="'+pts('total')+'" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+dots
-    +'<text x="'+padL+'" y="'+(H-8)+'" font-size="15" fill="#6b7280">'+esc(first.date.slice(5).replace('-','/'))+'</text>'
-    +'<text x="'+(W-padR)+'" y="'+(H-8)+'" font-size="15" fill="#6b7280" text-anchor="end">'+esc(last.date.slice(5).replace('-','/'))+'</text>'
-    +'<text x="'+(W-padR)+'" y="15" font-size="15" fill="#2563eb" text-anchor="end">'+yen(last.total)+'</text></svg>'
-    +'<div style="font-size:12px;color:#6b7280">青：評価額 ／ 灰色の点線：投資元本</div>';
+    +'<text x="'+padL+'" y="'+(H-10)+'" font-size="15" fill="#6b7280">'+esc(first.date.slice(5).replace('-','/'))+'</text>'
+    +'<text x="'+(W-padR)+'" y="'+(H-10)+'" font-size="15" fill="#6b7280" text-anchor="end">'+esc(last.date.slice(5).replace('-','/'))+'</text></svg>'
+    +'<p class="note">青い線と点線の間（色のついた部分）が運用で増えた分です。今は元本 '+yen(pri)+' に対して <b>'+yen(gain)+'（'+(gain>=0?'+':'')+gainPct.toFixed(1)+'%）</b>。点線が階段状に上がるのは、毎月の積立で元本が増えた分です。</p>';
 }
 function renderNisa() {
   var tot = nisaTotal(), pri = nisaPrincipal(), pl = tot - pri;
@@ -1798,6 +1818,20 @@ function renderSch() {
     $('schNext').textContent = '';
     $('schSimBase').innerHTML = '<p class="note">残高・月返済額・年利を設定するとシミュレーションできます。</p>';
   }
+  var orig = num(sc.original);
+  if (orig > 0 && sim) {
+    var paidCount = Math.max(0, 180 - num(sc.remaining));
+    var paidTotal = paidCount * num(sc.monthly);
+    var paidPrincipal = orig - num(sc.balance);
+    var paidInterest = Math.max(0, paidTotal - paidPrincipal);
+    $('schInterest').innerHTML =
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">'
+      + '<div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px"><div style="font-size:12px;color:#6b7280">ここまで払った利子</div><div style="font-size:20px;font-weight:700">' + yen(paidInterest) + '</div><div style="font-size:12px;color:#6b7280">元本は ' + yen(paidPrincipal) + ' 返済済み</div></div>'
+      + '<div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px"><div style="font-size:12px;color:#6b7280">これから払う利子</div><div style="font-size:20px;font-weight:700">' + yen(sim.interest) + '</div><div style="font-size:12px;color:#6b7280">繰り上げで浮くのは最大この分</div></div></div>'
+      + '<p class="note">利子の合計は約 ' + yen(paidInterest + sim.interest) + '。年利' + num(sc.rate) + '%は低いので、急いで返すより手元に置く方が得な計算です。</p>';
+  } else {
+    $('schInterest').innerHTML = '<p class="note">「借りた総額」を入れると、ここまで払った利子と残りの利子が表示されます。</p>';
+  }
   var sel = $('schSetAccount');
   sel.innerHTML = S.accounts.map(function(a) {
     return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>';
@@ -1810,6 +1844,7 @@ function renderSch() {
     $('schSetRate').value = num(sc.rate) || '';
     $('schSetDay').value = num(sc.day) || 27;
     $('schSetRemaining').value = num(sc.remaining) || '';
+    $('schSetOriginal').value = num(sc.original) || '';
   }
   var list = $('schList'); list.innerHTML = '';
   if (!S.sch.length) list.innerHTML = '<div class="empty">履歴はまだありません。</div>';
@@ -1836,6 +1871,7 @@ $('schSetSave').addEventListener('click', function() {
   if (day < 1 || (day > 31 && day < 99)) { alert('引き落とし日を選んでください'); return; }
   sc.day = day;
   sc.remaining = Math.max(0, num($('schSetRemaining').value));
+  sc.original = Math.max(0, num($('schSetOriginal').value));
   sc.accountId = $('schSetAccount').value || '';
   if (!sc.lastApplied) sc.lastApplied = ymOf(new Date());
   save(); renderAll();
@@ -1977,7 +2013,7 @@ function importDataText(text) {
         });
         S.scholar = { balance: num(d.scholar.balance), monthly: num(d.scholar.monthly), rate: parseFloat(d.scholar.rate) || 0,
           day: num(d.scholar.day) || 27, accountId: d.scholar.accountId || '', remaining: num(d.scholar.remaining),
-          lastApplied: d.scholar.lastApplied || ymOf(new Date()) };
+          lastApplied: d.scholar.lastApplied || ymOf(new Date()), original: num(d.scholar.original) };
         if (Array.isArray(d.sch)) S.sch = d.sch;
         save(); renderAll();
         alert('NISAと奨学金を取り込みました');
@@ -1998,7 +2034,7 @@ function importDataText(text) {
         if (!confirm('奨学金の設定と残高を読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
         S.scholar = { balance: num(d.scholar.balance), monthly: num(d.scholar.monthly), rate: parseFloat(d.scholar.rate) || 0,
           day: num(d.scholar.day) || 27, accountId: d.scholar.accountId || '', remaining: num(d.scholar.remaining),
-          lastApplied: d.scholar.lastApplied || ymOf(new Date()) };
+          lastApplied: d.scholar.lastApplied || ymOf(new Date()), original: num(d.scholar.original) };
         if (Array.isArray(d.sch)) S.sch = d.sch;
         save(); renderAll();
         alert('奨学金を取り込みました');
