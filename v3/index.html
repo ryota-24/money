@@ -147,6 +147,9 @@
   .goal-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #2563eb, #f59e0b); transition: width 0.8s ease; }
   #updateBtn { border: 1.5px solid #2563eb; background: #fff; color: #2563eb; font-size: 13px; font-weight: 700; border-radius: 99px; padding: 6px 14px; min-height: 36px; }
   #updateBtn:active { background: #2563eb; color: #fff; }
+  .hero-extra { margin-top: 14px; font-size: 12px; line-height: 1.75; color: rgba(255,255,255,0.88); border-top: 1px solid rgba(255,255,255,0.25); padding-top: 10px; }
+  .hero-extra .warn { color: #fde68a; font-weight: 700; }
+  .hero-extra button { margin-left: 8px; border: 1px solid rgba(255,255,255,0.7); background: rgba(255,255,255,0.15); color: #fff; border-radius: 99px; padding: 3px 10px; font-size: 11px; font-weight: 700; font-family: inherit; cursor: pointer; }
   .ver-cursive { font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive; font-size: 21px; font-weight: 700; color: #2563eb; transform: rotate(-4deg); letter-spacing: 0.02em; }
 </style>
 </head>
@@ -154,7 +157,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 75</div>
+  <div class="ver-cursive" id="verTop">Version 76</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -166,6 +169,7 @@
       <h2 id="hLabel">結果的に残るお金</h2>
       <div class="net" id="hNet">—</div>
       <div class="formula" id="hFormula">—</div>
+      <div class="hero-extra" id="hExtra"></div>
       <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで表示を切り替え</span></div>
     </div>
     </div>
@@ -218,7 +222,7 @@
       <button class="primary" id="btnImportText">貼り付けたJSONを取り込む</button>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 v58</p>
+      <p class="note" id="appVer">アプリ版 Version 76</p>
     </div>
     </div></div>
   </section>
@@ -569,6 +573,7 @@ function sampleData() {
       { id: uid(), name: 'ネット銀行', balance: 54000 }
     ],
     bills: [],
+    meta: { balanceConfirmedAt: todayStr(), cardSyncedAt: todayStr() },
     incomes: [
       { id: uid(), name: '給与', amount: 260000, day: 25, accountId: '' }
     ],
@@ -616,6 +621,7 @@ function normalizeState() {
     S.sharesMigrated = true;
   }
   if (!Array.isArray(S.receivables)) S.receivables = [];
+  if (!S.meta || typeof S.meta !== 'object') S.meta = {};
   if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.shares)) S.shares = []; if (!Array.isArray(S.incomes)) S.incomes = []; if (typeof S.reserve !== 'number') S.reserve = 0;
   if (typeof S.dailyBudget !== 'number') S.dailyBudget = 0;
   if (!S.transport || typeof S.transport !== 'object') S.transport = { on: true, fare: 270, off: ['2026-12-28','2026-12-29','2026-12-30','2026-12-31'] };
@@ -913,6 +919,107 @@ function spendableCalc() {
   return { value: value, inTotal: inTotal, inLabels: inLabels, out: out, horizon: horizon, items: items };
 }
 function spendable() { return spendableCalc().value; }
+function receivablesTotal() {
+  return (Array.isArray(S.receivables) ? S.receivables : [])
+    .filter(function(x) { return !x.settled; })
+    .reduce(function(a, x) { return a + num(x.amount); }, 0);
+}
+function meta() { if (!S.meta || typeof S.meta !== 'object') S.meta = {}; return S.meta; }
+function parseDateStr(ds) {
+  if (!ds) return null;
+  var p = String(ds).split('-').map(Number);
+  if (!p[0] || !p[1] || !p[2]) return null;
+  return new Date(p[0], p[1] - 1, p[2]);
+}
+function mdLabel(ds) { var d = parseDateStr(ds); return d ? (d.getMonth() + 1) + '/' + d.getDate() : '未記録'; }
+function latestMonthlyDate(day, now) {
+  for (var k = 0; k >= -2; k--) {
+    var d = dateOfDay(now.getFullYear(), now.getMonth() + k, day);
+    if (d <= now) return d;
+  }
+  return null;
+}
+function balanceStaleReasons() {
+  var conf = parseDateStr(meta().balanceConfirmedAt);
+  if (!conf) return ['残高の確認日が未記録です'];
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  var reasons = [];
+  var salary = (S.incomes || []).find(function(x) { return x.freq !== 'bonus' && /給与/.test(x.name); });
+  var salDay = salary ? (num(salary.day) || 10) : 10;
+  var salDate = latestMonthlyDate(salDay, now);
+  if (salDate && salDate > conf) reasons.push((salDate.getMonth() + 1) + '/' + salDate.getDate() + 'の給与日を過ぎています');
+  for (var k = 0; k >= -1; k--) {
+    var dd = cardDebitDate(now.getFullYear(), now.getMonth() + k);
+    while (JP_HOLIDAYS[ymOf(dd) + '-' + pad(dd.getDate())]) dd.setDate(dd.getDate() + 1);
+    if (dd <= now) {
+      if (dd > conf) reasons.push((dd.getMonth() + 1) + '/' + dd.getDate() + 'のクレカ引き落とし日を過ぎています');
+      break;
+    }
+  }
+  if (schMonthly() > 0) {
+    var schDate = latestMonthlyDate(num(S.scholar.day) || 27, now);
+    if (schDate && schDate > conf) reasons.push((schDate.getMonth() + 1) + '/' + schDate.getDate() + 'の奨学金引き落とし日を過ぎています');
+  }
+  return reasons;
+}
+/* 前回開いた時のスナップショット（本体データとは別キー） */
+var prevSnapshot = null;
+function currentSnapshot() {
+  var c = spendableCalc();
+  var bills = {};
+  (S.bills || []).filter(function(b) { return !b.paid; }).forEach(function(b) { bills[b.debit] = (bills[b.debit] || 0) + num(b.amount); });
+  return { date: todayStr(), value: c.value, bank: bankTotal(), inTotal: c.inTotal, out: c.out, bills: bills, receivables: receivablesTotal() };
+}
+function initSnapshot() {
+  try {
+    var raw = localStorage.getItem(KEY + '-snapshot');
+    if (raw) prevSnapshot = JSON.parse(raw);
+  } catch (e) { prevSnapshot = null; }
+  try { localStorage.setItem(KEY + '-snapshot', JSON.stringify(currentSnapshot())); } catch (e) {}
+}
+function signedYen(v) { return (v > 0 ? '＋' : v < 0 ? '－' : '±') + yen(Math.abs(v)); }
+function deltaLine() {
+  if (!prevSnapshot || typeof prevSnapshot.value !== 'number') return '前回開いた時との変化は、次回開いた時から表示します';
+  var cur = currentSnapshot();
+  var delta = cur.value - prevSnapshot.value;
+  var head = '前回（' + mdLabel(prevSnapshot.date) + '）から ' + signedYen(delta);
+  if (!delta) return head + '（変化なし）';
+  var reasons = [];
+  var bankDiff = cur.bank - num(prevSnapshot.bank);
+  if (bankDiff) reasons.push({ label: '口座残高', amt: bankDiff });
+  var inDiff = cur.inTotal - num(prevSnapshot.inTotal);
+  if (inDiff) reasons.push({ label: '入金見込み', amt: inDiff });
+  var prevBills = prevSnapshot.bills || {};
+  var billKeys = {};
+  Object.keys(cur.bills).forEach(function(k) { billKeys[k] = 1; });
+  Object.keys(prevBills).forEach(function(k) { billKeys[k] = 1; });
+  var billContrib = 0;
+  Object.keys(billKeys).forEach(function(k) {
+    var diff = num(cur.bills[k]) - num(prevBills[k]);
+    if (diff) { reasons.push({ label: 'クレカ確定額（' + Number(k.split('-')[1]) + '月引き落とし）', amt: -diff }); billContrib += -diff; }
+  });
+  var otherOut = -(cur.out - num(prevSnapshot.out)) - billContrib;
+  if (otherOut) reasons.push({ label: 'その他の支払い見込み', amt: otherOut });
+  reasons.sort(function(a, b) { return Math.abs(b.amt) - Math.abs(a.amt); });
+  var top = reasons.slice(0, 2).map(function(r) { return r.label + ' ' + signedYen(r.amt); });
+  return head + (top.length ? '（主な理由：' + top.join('、') + '）' : '');
+}
+function heroExtraHtml() {
+  var m = meta();
+  var lines = [];
+  var rec = receivablesTotal();
+  lines.push('返してもらったら残るお金 ' + yen(spendable() + rec) + '（返してもらう分 ' + yen(rec) + '）');
+  lines.push(deltaLine());
+  var stale = balanceStaleReasons();
+  var fresh = '口座残高：' + mdLabel(m.balanceConfirmedAt) + '確認 ／ 明細データ：' + mdLabel(m.cardSyncedAt) + '更新';
+  if (stale.length) {
+    lines.push(fresh);
+    lines.push('<span class="warn">' + esc(stale[0]) + '。残高を確認してね</span><button type="button" id="btnBalanceChecked">確認した</button>');
+  } else {
+    lines.push(fresh);
+  }
+  return lines.join('<br>');
+}
 function nextIncomeLabel() {
   var now = new Date(), best = null;
   S.incomes.forEach(function(x) {
@@ -958,6 +1065,13 @@ function renderHero() {
   $('hLabel').textContent = it.label;
   $('hNet').textContent = yen(it.value);
   $('hFormula').textContent = it.formula;
+  $('hExtra').innerHTML = heroExtraHtml();
+  var bc = $('btnBalanceChecked');
+  if (bc) bc.addEventListener('click', function(e) {
+    e.stopPropagation();
+    meta().balanceConfirmedAt = todayStr();
+    save(); renderAll();
+  });
   $('hDots').innerHTML = items.map(function(_, i) {
     return '<span class="' + (i === heroIdx ? 'on' : '') + '">●</span>';
   }).join('');
@@ -1276,6 +1390,7 @@ $('bankSave').addEventListener('click', function() {
   } else {
     S.accounts.push({ id: uid(), name: name, balance: bal });
   }
+  meta().balanceConfirmedAt = todayStr();
   resetBankForm(); save(); renderAll();
 });
 $('bankCancel').addEventListener('click', resetBankForm);
@@ -2060,7 +2175,7 @@ function importDataText(text) {
         if (Array.isArray(d.cardSync.bills)) S.bills = d.cardSync.bills;
         if (Array.isArray(d.cardSync.cards)) S.cards = d.cardSync.cards;
         if (Array.isArray(d.cardSync.fixed)) S.fixed = d.cardSync.fixed;
-        normalizeState(); save(); renderAll();
+        normalizeState(); meta().cardSyncedAt = todayStr(); save(); renderAll();
         alert('クレカ情報を更新しました');
         return;
       }
@@ -2125,6 +2240,7 @@ document.querySelectorAll('.day-select').forEach(function(sel) {
   sel.innerHTML = html;
   sel.value = '27';
 });
+initSnapshot();
 renderAll();
 
 if ('serviceWorker' in navigator) {
