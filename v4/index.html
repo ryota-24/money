@@ -6,7 +6,8 @@
 <title>おかね管理</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="https://ryota-24.github.io/money/v3/icon-180.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f1ea">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#060f1c">
 <style>
   :root {
     --bg: #f4f6f9;
@@ -151,13 +152,116 @@
   .hero-extra .warn { color: #fde68a; font-weight: 700; }
   .hero-extra button { margin-left: 8px; border: 1px solid rgba(255,255,255,0.7); background: rgba(255,255,255,0.15); color: #fff; border-radius: 99px; padding: 3px 10px; font-size: 11px; font-weight: 700; font-family: inherit; cursor: pointer; }
   .ver-cursive { font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive; font-size: 21px; font-weight: 700; color: #2563eb; transform: rotate(-4deg); letter-spacing: 0.02em; }
+
+  /* ===== Version 77: 案C ネイビー×ゴールド ===== */
+  :root {
+    color-scheme: light;
+    --bg:#f4f1ea; --card:#fffdf8; --surface:#fffdf8; --surface-2:#ece7db;
+    --ink:#0b1d33; --muted:#46586c; --line:#ddd5c3; --line-strong:#c9bfa4;
+    --blue:#16324f; --blue-dark:#0b1d33; --gold:#8a6508; --gold-bright:#c49a2b;
+    --green:#166534; --pos:#166534; --red:#a11d1d; --neg:#a11d1d;
+    --amber-bg:#fdf0d3; --amber-line:#d9a93c; --amber-text:#5f4300;
+    --hero-a:#081a2f; --hero-b:#14365c; --hero-muted:#c7d6e8;
+    --nav-bg:rgba(255,253,248,.94); --header-bg:rgba(244,241,234,.92);
+    --radius:18px; --shadow:0 10px 28px rgba(11,29,51,.10);
+    --serif:"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg:#060f1c; --card:#0d2036; --surface:#0d2036; --surface-2:#122a45;
+      --ink:#eef3fa; --muted:#b3c2d6; --line:#223c59; --line-strong:#335276;
+      --blue:#8fb8dd; --blue-dark:#c7d6e8; --gold:#e3b341; --gold-bright:#e3b341;
+      --green:#7ee2a8; --pos:#7ee2a8; --red:#ff9d9d; --neg:#ff9d9d;
+      --amber-bg:#33270c; --amber-line:#a67c1e; --amber-text:#f5d98b;
+      --hero-a:#0a2138; --hero-b:#173d68;
+      --nav-bg:rgba(10,24,42,.94); --header-bg:rgba(6,15,28,.92);
+      --shadow:0 14px 34px rgba(0,0,0,.45);
+    }
+  }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif; font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
+  header { background:var(--header-bg); border-bottom:1px solid var(--line); align-items:center; }
+  header .logo { font-family:var(--serif); letter-spacing:.14em; font-size:19px; }
+  header .logo span { color:var(--gold); }
+  .ver-cursive { color:var(--gold); font-size:19px; }
+  #updateBtn { border:1px solid var(--line-strong); background:transparent; color:var(--ink); min-height:44px; padding:0 16px; }
+  #updateBtn:active { background:var(--surface-2); color:var(--ink); }
+  .card { border-radius:var(--radius); }
+  .card h2 { color:var(--gold); letter-spacing:.14em; }
+  /* hero */
+  .hero { position:relative; overflow:hidden; border:1px solid rgba(196,154,43,.45); border-radius:26px;
+    background:linear-gradient(150deg,var(--hero-a) 0%,var(--hero-b) 100%); box-shadow:0 14px 34px rgba(11,29,51,.22); }
+  .hero::after { content:""; position:absolute; right:-70px; top:-70px; width:220px; height:220px; border-radius:50%;
+    border:1px solid rgba(196,154,43,.35); box-shadow:0 0 0 26px rgba(196,154,43,.06),0 0 0 54px rgba(196,154,43,.04); pointer-events:none; }
+  .hero h2 { color:var(--hero-muted); letter-spacing:.24em; position:relative; z-index:1; }
+  .hero .net { color:#fff; letter-spacing:-.015em; position:relative; z-index:1; }
+  .hero .formula { color:var(--hero-muted); position:relative; z-index:1; }
+  .hero-extra { border-top:1px solid rgba(196,154,43,.5); color:#fff; position:relative; z-index:1; }
+  .hero-extra .warn { color:#f0cd72; }
+  .hero-extra button { min-height:44px; padding:0 14px; border-color:rgba(240,205,114,.8); }
+  .hero-dots .on { color:#f0cd72; }
+  .eye-btn { position:absolute; right:12px; top:12px; z-index:2; width:44px; height:44px; border:0; border-radius:50%;
+    background:rgba(255,255,255,.08); color:#fff; display:grid; place-items:center; cursor:pointer; }
+  .eye-btn svg { width:21px; height:21px; }
+  .eye-btn[aria-pressed="true"] { color:#f0cd72; }
+  body.masked .hero .net, body.masked .hero .formula, body.masked .hero-extra,
+  body.masked .q-amt, body.masked .t-amt, body.masked .amt, body.masked .num,
+  body.masked .bar-head .num, body.masked .bar-total .num, body.masked .chip .num {
+    filter:blur(9px); }
+  /* controls */
+  button.primary { background:#0b1d33; color:#f4f1ea; border-radius:16px; min-height:54px; letter-spacing:.04em; box-shadow:var(--shadow); }
+  button.primary:active { background:#14365c; }
+  @media (prefers-color-scheme: dark) { button.primary { background:var(--gold); color:#0b1d33; } button.primary:active { background:#f0cd72; } }
+  button.ghost { background:transparent; border:1px solid var(--line-strong); color:var(--ink); border-radius:14px; min-height:48px; }
+  button.ghost:active { background:var(--surface-2); }
+  button.small { background:transparent; border-color:var(--line-strong); color:var(--muted); min-height:44px; padding:0 14px; }
+  button.small.blue { color:var(--gold); border-color:var(--amber-line); background:var(--amber-bg); }
+  button.small.danger { color:var(--neg); }
+  .preset { background:transparent; border-color:var(--line-strong); color:var(--ink); min-height:44px; padding:0 14px; }
+  .preset:active { background:var(--surface-2); }
+  .quick-amt button, .seg-row button, .seg button { background:transparent; border-color:var(--line-strong); color:var(--ink); min-height:48px; }
+  .quick-amt button:active, .seg-row button:active { background:var(--surface-2); }
+  .seg-row button.on, .seg button.on { background:#0b1d33; border-color:#0b1d33; color:#f4f1ea; }
+  @media (prefers-color-scheme: dark) { .seg-row button.on, .seg button.on { background:var(--gold); border-color:var(--gold); color:#0b1d33; } }
+  .seg button.on.green { background:var(--pos); border-color:var(--pos); color:#fff; }
+  .seg button.on.red { background:var(--neg); border-color:var(--neg); color:#fff; }
+  input, select, textarea { background:var(--surface); color:var(--ink); border-color:var(--line); border-radius:12px; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--gold-bright); border-color:var(--gold); background:var(--surface); }
+  :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  /* lists / chips / bars */
+  .badge { background:var(--amber-bg); color:var(--amber-text); }
+  .chip { background:var(--surface-2); color:var(--ink); border:1px solid var(--line); }
+  .bar { background:var(--surface-2); }
+  .bar i { background:#2e5a88; }
+  .bar i.credit { background:var(--gold-bright); }
+  .goal-track { background:var(--surface-2); }
+  .goal-fill { background:linear-gradient(90deg,#2e5a88,var(--gold-bright)); }
+  .quick button { border-radius:var(--radius); min-height:44px; }
+  .quick button:active { background:var(--surface-2); }
+  .quick .q-label .arrow { color:var(--gold); }
+  .detail-sheet { background:rgba(6,15,28,.55); }
+  .detail-inner { background:var(--bg); }
+  .detail-close { background:#0b1d33; color:#f4f1ea; min-height:52px; border-radius:16px; }
+  @media (prefers-color-scheme: dark) { .detail-close { background:var(--gold); color:#0b1d33; } }
+  .update-bar { background:#0b1d33; border-bottom:1px solid rgba(196,154,43,.5); }
+  .update-fill { background:var(--gold-bright); }
+  nav { background:var(--nav-bg); border-top:1px solid var(--line); }
+  nav button { min-height:52px; }
+  nav button.on { color:var(--gold); }
+  /* motion: purposeful, short */
+  .tab.on { animation:tabin .22s ease-out; }
+  button { transition:background-color .18s ease, transform .12s ease; }
+  button.primary:active, .quick button:active { transform:scale(.985); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.001s !important; animation-iteration-count:1 !important; transition-duration:.001s !important; }
+  }
 </style>
 </head>
 <body>
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 76</div>
+  <div class="ver-cursive" id="verTop">Version 77</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -166,6 +270,7 @@
   <section id="tab-home" class="tab on">
     <div class="hero-sheet">
     <div class="card hero" id="heroCard">
+      <button type="button" class="eye-btn" id="eyeBtn" aria-label="金額を隠す" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <h2 id="hLabel">結果的に残るお金</h2>
       <div class="net" id="hNet">—</div>
       <div class="formula" id="hFormula">—</div>
@@ -222,7 +327,7 @@
       <button class="primary" id="btnImportText">貼り付けたJSONを取り込む</button>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 76</p>
+      <p class="note" id="appVer">アプリ版 Version 77</p>
     </div>
     </div></div>
   </section>
@@ -318,13 +423,13 @@
       <button type="button" class="ghost" id="qeCatEditToggle">項目を設定する</button>
       <div id="qeCatEditor" style="display:none">
         <label>項目（1行に1つ）</label>
-        <textarea id="qeCatText" rows="6" style="width:100%;font-size:16px;padding:10px;border:1px solid #d1d5db;border-radius:10px"></textarea>
+        <textarea id="qeCatText" rows="6" style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)"></textarea>
         <label>金額ボタン（カンマ区切り）</label>
         <input type="text" id="qeAmtText" placeholder="例：250, 500, 1000">
         <button type="button" class="primary" id="qeCatSave">設定を保存する</button>
       </div>
     </div>
-    <div class="card" id="thisMonthBillCard" style="display:none;border:2px solid #f59e0b">
+    <div class="card" id="thisMonthBillCard" style="display:none;border:2px solid var(--amber-line)">
       <h2 id="thisMonthBillTitle">今月のクレカ引き落としが未入力です</h2>
       <p class="note">今月26日引き落とし分（土日は翌営業日）が入っていないため、「結果的に残るお金」から引かれていません。確定額を入れてください。</p>
       <div class="form-row">
@@ -1208,7 +1313,7 @@ function renderHome() {
     var html = '<div class="item"><div class="grow"><div class="name">口座残高</div></div><div class="amt num">' + yen(bankTotal()) + '</div></div>';
     c.items.forEach(function(e) {
       html += '<div class="item"><div class="grow"><div class="name">' + (e.date.getMonth() + 1) + '/' + e.date.getDate() + ' ' + esc(e.label) + '</div></div>' +
-        '<div class="amt num" style="color:' + (e.amount > 0 ? '#16a34a' : '#dc2626') + '">' + (e.amount > 0 ? '＋' : '－') + yen(Math.abs(e.amount)) + '</div></div>';
+        '<div class="amt num" style="color:' + (e.amount > 0 ? 'var(--pos)' : 'var(--neg)') + '">' + (e.amount > 0 ? '＋' : '－') + yen(Math.abs(e.amount)) + '</div></div>';
     });
     html += '<div class="item"><div class="grow"><div class="name"><b>' + (c.horizon.getMonth() + 1) + '月末に残る見込み</b></div></div><div class="amt num"><b>' + yen(c.value) + '</b></div></div>';
     /* 翌々月の給与日まで持つか */
@@ -1219,7 +1324,7 @@ function renderHome() {
       var ev2 = cashEvents(150);
       var bal = bankTotal();
       ev2.forEach(function(e) { if (e.date < payDate) bal += e.amount; });
-      html += '<div class="item"><div class="grow"><div class="name">' + (payDate.getMonth() + 1) + '/' + payDate.getDate() + ' 給与の直前に残る見込み</div><div class="meta">' + (bal >= 0 ? '給与まで持つ' : '給与まで持たない') + '</div></div><div class="amt num" style="color:' + (bal >= 0 ? '#16a34a' : '#dc2626') + '"><b>' + yen(bal) + '</b></div></div>';
+      html += '<div class="item"><div class="grow"><div class="name">' + (payDate.getMonth() + 1) + '/' + payDate.getDate() + ' 給与の直前に残る見込み</div><div class="meta">' + (bal >= 0 ? '給与まで持つ' : '給与まで持たない') + '</div></div><div class="amt num" style="color:' + (bal >= 0 ? 'var(--pos)' : 'var(--neg)') + '"><b>' + yen(bal) + '</b></div></div>';
     }
     $('calcBreakdown').innerHTML = html;
     (function() {
@@ -1236,10 +1341,10 @@ function renderHome() {
         return '<div class="item"><div class="grow"><div class="name">' + (bold ? '<b>' + label + '</b>' : label) + '</div></div><div class="amt num"' + (color ? ' style="color:' + color + '"' : '') + '>' + (bold ? '<b>' + yen(amt) + '</b>' : yen(amt)) + '</div></div>';
       };
       $('annualCalc').innerHTML =
-        row('収入（給与・ボーナス等）', incY, false, '#16a34a') +
-        row('固定費', -fixedY, false, '#dc2626') +
-        (schY ? row('奨学金', -schY, false, '#dc2626') : '') +
-        row('年間で残るお金', rest, true, rest >= 0 ? '#2563eb' : '#dc2626') +
+        row('収入（給与・ボーナス等）', incY, false, 'var(--pos)') +
+        row('固定費', -fixedY, false, 'var(--neg)') +
+        (schY ? row('奨学金', -schY, false, 'var(--neg)') : '') +
+        row('年間で残るお金', rest, true, rest >= 0 ? 'var(--gold)' : 'var(--neg)') +
         row('月平均', Math.round(rest / 12), false, null);
     })();
   })();
@@ -1801,7 +1906,7 @@ document.querySelectorAll('#nisaFrameSeg button').forEach(function(b) {
   });
 });
 
-var NISA_COLORS = ['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2','#db2777','#65a30d'];
+var NISA_COLORS = ['#b8860b','#16324f','#2e5a88','#7fa3c4','#c49a2b','#46586c','#8a6508','#a11d1d'];
 function shortNisaName(n){ return String(n||'').replace('eMAXIS Slim ','').replace('インデックス・ファンド','').replace('（オール・カントリー）',''); }
 function recordNisaHistory(){
   if(!Array.isArray(S.nisaHistory)) S.nisaHistory=[];
@@ -1825,7 +1930,7 @@ function renderNisaCharts(){
       function P(rr,a){return (cx+rr*Math.cos(a)).toFixed(1)+','+(cy+rr*Math.sin(a)).toFixed(1);}
       paths+='<path d="M'+P(r,a0)+' A'+r+','+r+' 0 '+large+' 1 '+P(r,a1)+' L'+P(inner,a1)+' A'+inner+','+inner+' 0 '+large+' 0 '+P(inner,a0)+' Z" fill="'+col+'" stroke="#fff" stroke-width="2"/>'; }
     a0=a1;
-    legend+='<div style="display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px"><span style="width:12px;height:12px;border-radius:3px;background:'+col+';flex:none"></span><span style="flex:1">'+esc(shortNisaName(x.name))+'<span style="color:#6b7280">（'+esc(x.frame)+'）</span></span><span style="color:#6b7280">'+yen(x.value)+'</span><b style="min-width:52px;text-align:right">'+(frac*100).toFixed(1)+'%</b></div>';
+    legend+='<div style="display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px"><span style="width:12px;height:12px;border-radius:3px;background:'+col+';flex:none"></span><span style="flex:1">'+esc(shortNisaName(x.name))+'<span style="color:var(--muted)">（'+esc(x.frame)+'）</span></span><span style="color:var(--muted)">'+yen(x.value)+'</span><b style="min-width:52px;text-align:right">'+(frac*100).toFixed(1)+'%</b></div>';
   });
   var usPct=tot>0?usAmt/tot*100:0;
   pie.innerHTML='<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">'
@@ -1850,12 +1955,12 @@ function renderNisaCharts(){
   for(var g=0;g<=2;g++){ var gv=mn+(mx-mn)*g/2, gy=Y(gv);
     grid+='<line x1="'+padL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+gy.toFixed(1)+'" stroke="#eef2f7" stroke-width="1"/>'
       +'<text x="'+padL+'" y="'+(gy-5).toFixed(1)+'" font-size="14" fill="#9ca3af">'+Math.round(gv/10000)+'万円</text>'; }
-  var dots=h.map(function(x,i){return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(num(x.total)).toFixed(1)+'" r="4.5" fill="#fff" stroke="#2563eb" stroke-width="2.5"/>';}).join('');
+  var dots=h.map(function(x,i){return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(num(x.total)).toFixed(1)+'" r="4.5" fill="#fff" stroke="#b8860b" stroke-width="2.5"/>';}).join('');
   var first=h[0], last=h[h.length-1], gain=tot-pri, gainPct=pri>0?gain/pri*100:0;
   line.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid
     +'<path d="'+area+'" fill="rgba(37,99,235,0.12)"/>'
-    +'<polyline points="'+pts('principal')+'" fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="6 5"/>'
-    +'<polyline points="'+pts('total')+'" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+dots
+    +'<polyline points="'+pts('principal')+'" fill="none" stroke="#2e5a88" stroke-width="2" stroke-dasharray="6 5"/>'
+    +'<polyline points="'+pts('total')+'" fill="none" stroke="#b8860b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+dots
     +'<text x="'+padL+'" y="'+(H-10)+'" font-size="15" fill="#6b7280">'+esc(first.date.slice(5).replace('-','/'))+'</text>'
     +'<text x="'+(W-padR)+'" y="'+(H-10)+'" font-size="15" fill="#6b7280" text-anchor="end">'+esc(last.date.slice(5).replace('-','/'))+'</text></svg>'
     +'<p class="note">青い線と点線の間（色のついた部分）が運用で増えた分です。今は元本 '+yen(pri)+' に対して <b>'+yen(gain)+'（'+(gain>=0?'+':'')+gainPct.toFixed(1)+'%）</b>。点線が階段状に上がるのは、毎月の積立で元本が増えた分です。</p>';
@@ -1941,8 +2046,8 @@ function renderSch() {
     var paidInterest = Math.max(0, paidTotal - paidPrincipal);
     $('schInterest').innerHTML =
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">'
-      + '<div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px"><div style="font-size:12px;color:#6b7280">ここまで払った利子</div><div style="font-size:20px;font-weight:700">' + yen(paidInterest) + '</div><div style="font-size:12px;color:#6b7280">元本は ' + yen(paidPrincipal) + ' 返済済み</div></div>'
-      + '<div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px"><div style="font-size:12px;color:#6b7280">これから払う利子</div><div style="font-size:20px;font-weight:700">' + yen(sim.interest) + '</div><div style="font-size:12px;color:#6b7280">繰り上げで浮くのは最大この分</div></div></div>'
+      + '<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px"><div style="font-size:12px;color:var(--muted)">ここまで払った利子</div><div style="font-size:20px;font-weight:700">' + yen(paidInterest) + '</div><div style="font-size:12px;color:var(--muted)">元本は ' + yen(paidPrincipal) + ' 返済済み</div></div>'
+      + '<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px"><div style="font-size:12px;color:var(--muted)">これから払う利子</div><div style="font-size:20px;font-weight:700">' + yen(sim.interest) + '</div><div style="font-size:12px;color:var(--muted)">繰り上げで浮くのは最大この分</div></div></div>'
       + '<p class="note">利子の合計は約 ' + yen(paidInterest + sim.interest) + '。年利' + num(sc.rate) + '%は低いので、急いで返すより手元に置く方が得な計算です。</p>';
   } else {
     $('schInterest').innerHTML = '<p class="note">「借りた総額」を入れると、ここまで払った利子と残りの利子が表示されます。</p>';
@@ -2281,6 +2386,26 @@ if ('serviceWorker' in navigator) {
     });
   }).catch(function() {});
 }
+
+/* Version 77: 金額マスク（表示だけ。データ・計算は不変） */
+(function() {
+  var btn = document.getElementById('eyeBtn');
+  if (!btn) return;
+  function apply(on) {
+    document.body.classList.toggle('masked', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? '金額を表示する' : '金額を隠す');
+  }
+  try { apply(localStorage.getItem(KEY + '-masked') === '1'); } catch (e) {}
+  ['pointerdown','click','contextmenu'].forEach(function(ev) {
+    btn.addEventListener(ev, function(e) { e.stopPropagation(); });
+  });
+  btn.addEventListener('click', function() {
+    var on = !document.body.classList.contains('masked');
+    apply(on);
+    try { localStorage.setItem(KEY + '-masked', on ? '1' : '0'); } catch (e) {}
+  });
+})();
 </script>
 </body>
 </html>
