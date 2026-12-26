@@ -412,13 +412,47 @@
   .cash-stat .cs-sub { font-size:12px; color:var(--muted); margin-top:2px; }
   .cash-stat.wide { grid-column:1 / -1; }
   body.masked .cs-amt { filter:blur(8px); }
+
+  /* ===== Version 81: 開いた瞬間に分かる・どこからでも記録・取り込み最短化 ===== */
+  main { padding-bottom:190px; }
+  .hero-sheet { height:auto; min-height:0; margin-bottom:12px; }
+  .hero-sheet .hero { padding:22px 20px 18px; }
+  .hero .net { font-size:clamp(44px,13vw,60px); }
+  .hero .formula { min-height:0; font-size:14px; }
+  .hero-extra { font-size:12px; opacity:.92; }
+  .home-actions { display:grid; grid-template-columns:1.35fr 1fr; gap:10px; margin:0 0 14px; }
+  .home-actions button { min-height:60px; border-radius:14px; font-family:inherit; font-size:16px; font-weight:800; cursor:pointer; }
+  .home-actions .act-record { border:none; background:var(--navy); color:#fff; }
+  .home-actions .act-import { border:1px solid var(--border); background:var(--surface); color:var(--ink); }
+  @media (prefers-color-scheme: dark) { .home-actions .act-record { background:var(--gold); color:var(--navy); } }
+  .fab-record { position:fixed; right:16px; bottom:calc(82px + env(safe-area-inset-bottom)); z-index:55;
+    min-height:58px; padding:0 22px; border:none; border-radius:999px; background:var(--navy); color:#fff;
+    font-family:inherit; font-size:17px; font-weight:800; box-shadow:0 10px 26px rgba(10,28,48,.35); cursor:pointer; }
+  @media (prefers-color-scheme: dark) { .fab-record { background:var(--gold); color:var(--navy); } }
+  .quick-sheet { position:fixed; inset:0; background:rgba(7,22,39,.56); z-index:80; display:none; }
+  .quick-sheet.on { display:block; }
+  .quick-inner { position:absolute; left:0; right:0; bottom:0; max-height:92dvh; overflow-y:auto;
+    background:var(--bg); border-radius:20px 20px 0 0; padding:18px 16px calc(20px + env(safe-area-inset-bottom));
+    max-width:640px; margin:0 auto; }
+  .quick-inner h2 { font-size:20px; margin:0 0 4px; }
+  .quick-amount { font-size:28px !important; font-weight:800; min-height:64px !important; text-align:right; }
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(152px + env(safe-area-inset-bottom)); z-index:90;
+    max-width:608px; margin:0 auto; background:var(--navy); color:#fff; border:1px solid var(--gold-bright);
+    border-radius:14px; padding:14px 16px; font-size:15px; font-weight:700; text-align:center; display:none;
+    box-shadow:0 10px 26px rgba(10,28,48,.35); }
+  .toast.on { display:block; }
+  #importText { min-height:170px; font-size:16px; line-height:1.5; padding:12px; border-radius:12px; }
+  .import-result { display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--gold);
+    background:var(--gold-tint); border-radius:12px; font-size:14px; line-height:1.8; }
+  .import-result.on { display:block; }
+  body.masked .toast { filter:blur(8px); }
 </style>
 </head>
 <body>
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 80</div>
+  <div class="ver-cursive" id="verTop">Version 81</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -428,14 +462,17 @@
     <div class="hero-sheet">
     <div class="card hero" id="heroCard">
       <button type="button" class="eye-btn" id="eyeBtn" aria-label="金額を隠す" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <h2 id="hLabel">結果的に残るお金</h2>
+      <h2 id="hLabel">あといくら使っていいか</h2>
       <div class="net" id="hNet">—</div>
       <div class="formula" id="hFormula">—</div>
       <div class="hero-extra" id="hExtra"></div>
-      <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで表示を切り替え</span></div>
+      <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで内訳を見る ›</span></div>
     </div>
     </div>
-    <div class="sheet-hint">長押しで内訳を表示</div>
+    <div class="home-actions">
+      <button type="button" class="act-record" id="homeRecordBtn">＋ 記録する</button>
+      <button type="button" class="act-import" id="homeImportBtn">データ取り込み</button>
+    </div>
     <div class="detail-sheet" id="detailSheet"><div class="detail-inner">
     <button class="detail-close" id="detailClose">閉じる</button>
     <div class="card">
@@ -474,18 +511,20 @@
       </div>
       <div class="bar-total"><span>合計</span><span class="num" id="bTotalAmt">—</span></div>
     </div>
-    <div class="card">
+    <div class="card" id="dataCard">
       <h2>データ管理</h2>
       <button class="primary" id="btnSendSennin">仙人にデータを送ってチェックしてもらう</button>
       <button class="ghost" id="btnExport">JSONを書き出す（バックアップ）</button>
       <button class="ghost" id="btnImport">JSONファイルから復元する</button>
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <label>JSONを直接貼り付け</label>
-      <textarea id="importText" rows="5" placeholder="仙人からもらったJSONをここに貼ってください" style="width:100%;box-sizing:border-box"></textarea>
+      <textarea id="importText" rows="8" placeholder="仙人からもらったJSONをここに貼ってください" style="width:100%;box-sizing:border-box"></textarea>
+      <button class="ghost" id="btnPasteClipboard">クリップボードから貼り付ける</button>
       <button class="primary" id="btnImportText">貼り付けたJSONを取り込む</button>
+      <div class="import-result" id="importResult"></div>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 80</p>
+      <p class="note" id="appVer">アプリ版 Version 81</p>
     </div>
     </div></div>
   </section>
@@ -840,6 +879,41 @@
     </div>
   </section>
 </main>
+
+<button type="button" class="fab-record" id="fabRecord">＋ 記録</button>
+<div class="toast" id="toast"></div>
+<div class="quick-sheet" id="quickSheet"><div class="quick-inner">
+  <h2>記録する</h2>
+  <p class="note">現金が初期選択です。金額を入れて「記録する」だけ。</p>
+  <div class="seg" id="qrPay">
+    <button type="button" data-qrpay="cash" class="on">現金</button>
+    <button type="button" data-qrpay="card">クレカ</button>
+  </div>
+  <label>金額（円）</label>
+  <input type="number" id="qrAmount" class="quick-amount" inputmode="numeric" placeholder="0">
+  <div class="quick-amt">
+    <button type="button" data-qramt="500">¥500</button>
+    <button type="button" data-qramt="1000">¥1,000</button>
+    <button type="button" data-qramt="2000">¥2,000</button>
+    <button type="button" data-qramt="3000">¥3,000</button>
+    <button type="button" data-qramt="5000">¥5,000</button>
+    <button type="button" data-qramt="10000">¥10,000</button>
+  </div>
+  <label>メモ（任意）</label>
+  <input type="text" id="qrMemo" placeholder="例：昼ごはん">
+  <div class="preset-row">
+    <button type="button" class="preset" data-qrmemo="食事">食事</button>
+    <button type="button" class="preset" data-qrmemo="交通">交通</button>
+    <button type="button" class="preset" data-qrmemo="お土産">お土産</button>
+    <button type="button" class="preset" data-qrmemo="入場料">入場料</button>
+    <button type="button" class="preset" data-qrmemo="買い物">買い物</button>
+    <button type="button" class="preset" data-qrmemo="その他">その他</button>
+  </div>
+  <label>日付</label>
+  <input type="date" id="qrDate">
+  <button class="primary" id="qrSave">記録する</button>
+  <button class="ghost" id="qrClose">閉じる</button>
+</div></div>
 
 <nav>
   <div class="inner">
@@ -1402,13 +1476,10 @@ function nextIncomeLabel() {
 }
 function heroItems() {
   return [
-    { label: '結果的に残るお金', value: spendable(),
+    { label: 'あといくら使っていいか', value: spendable(),
       formula: (function() {
         var c = spendableCalc();
-        return '口座 ' + yen(bankTotal()) +
-          ' ＋ ' + (c.horizon.getMonth() + 1) + '月末までの入金 ' + yen(c.inTotal) + (c.inLabels.length ? '（' + c.inLabels.join('、') + '）' : '') +
-          ' － ' + (c.horizon.getMonth() + 1) + '月末までの確定支払い ' + yen(c.out) +
-          ' ＝ ' + (c.horizon.getMonth() + 1) + '月末に残る見込み';
+        return (c.horizon.getMonth() + 1) + '月末までの入金と支払いを全部数えたうえで、自由に使える上限です';
       })() },
     { label: '口座預金', value: bankTotal(),
       formula: S.accounts.length + '口座の合計' },
@@ -1426,7 +1497,7 @@ function heroItems() {
 }
 function renderHero() {
   var items = heroItems();
-  var it = items[heroIdx % items.length];
+  var it = items[0];
   $('hLabel').textContent = it.label;
   $('hNet').textContent = yen(it.value);
   $('hFormula').textContent = it.formula;
@@ -1437,9 +1508,7 @@ function renderHero() {
     meta().balanceConfirmedAt = todayStr();
     save(); renderAll();
   });
-  $('hDots').innerHTML = items.map(function(_, i) {
-    return '<span class="' + (i === heroIdx ? 'on' : '') + '">●</span>';
-  }).join('');
+  $('hDots').innerHTML = '';
 }
 var heroLongPressed = false, heroTimer = null;
 $('heroCard').addEventListener('pointerdown', function() {
@@ -1455,8 +1524,7 @@ $('heroCard').addEventListener('pointerdown', function() {
 $('heroCard').addEventListener('contextmenu', function(e) { e.preventDefault(); });
 $('heroCard').addEventListener('click', function() {
   if (heroLongPressed) { heroLongPressed = false; return; }
-  heroIdx = (heroIdx + 1) % heroItems().length;
-  renderHero();
+  $('detailSheet').classList.add('on');
 });
 $('detailClose').addEventListener('click', function() { $('detailSheet').classList.remove('on'); });
 var qeCat = '交通費', qePay = 'card';
@@ -2270,6 +2338,65 @@ $('cashCancel').addEventListener('click', resetCashForm);
   });
 });
 
+
+/* ===== Version 81: どこからでも記録（現金優先） ===== */
+var qrPay = 'cash', toastTimer = null;
+function showToast(msg) {
+  var t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { t.classList.remove('on'); }, 3200);
+}
+function openQuickRecord() {
+  qrPay = 'cash';
+  document.querySelectorAll('#qrPay button').forEach(function(b) { b.classList.toggle('on', b.dataset.qrpay === 'cash'); });
+  $('qrAmount').value = ''; $('qrMemo').value = ''; $('qrDate').value = todayStr();
+  $('quickSheet').classList.add('on');
+  setTimeout(function() { $('qrAmount').focus(); }, 60);
+}
+function closeQuickRecord() { $('quickSheet').classList.remove('on'); }
+$('fabRecord').addEventListener('click', openQuickRecord);
+$('homeRecordBtn').addEventListener('click', openQuickRecord);
+$('qrClose').addEventListener('click', closeQuickRecord);
+$('quickSheet').addEventListener('click', function(e) { if (e.target === this) closeQuickRecord(); });
+document.querySelectorAll('#qrPay button').forEach(function(b) {
+  b.addEventListener('click', function() {
+    qrPay = b.dataset.qrpay;
+    document.querySelectorAll('#qrPay button').forEach(function(x) { x.classList.toggle('on', x === b); });
+    $('qrAmount').focus();
+  });
+});
+document.querySelectorAll('[data-qramt]').forEach(function(b) {
+  b.addEventListener('click', function() { $('qrAmount').value = b.dataset.qramt; });
+});
+document.querySelectorAll('[data-qrmemo]').forEach(function(b) {
+  b.addEventListener('click', function() { $('qrMemo').value = b.dataset.qrmemo; });
+});
+$('qrSave').addEventListener('click', function() {
+  var amount = num($('qrAmount').value);
+  if (amount <= 0) { alert('金額を入力してください'); $('qrAmount').focus(); return; }
+  var date = $('qrDate').value || todayStr();
+  var memo = $('qrMemo').value.trim();
+  var msg;
+  if (qrPay === 'cash') {
+    if (!Array.isArray(S.cash)) S.cash = [];
+    S.cash.push({ id: uid(), date: date, memo: memo, amount: amount });
+    msg = '現金 ' + yen(amount) + ' を記録しました。今月の現金合計は ' + yen(cashMonthTotal()) + ' です。';
+  } else {
+    var pp = date.split('-').map(Number);
+    var debit = ymOf(new Date(pp[0], pp[1], 1));
+    S.cards.push({ id: uid(), card: S.cardName || 'Olive Gold', date: date, memo: memo || 'クレカ', amount: amount, debit: debit, paid: false, inBill: false });
+    msg = 'クレカ ' + yen(amount) + ' を記録しました（' + Number(debit.split('-')[1]) + '月引き落とし）。';
+  }
+  save(); renderAll(); closeQuickRecord(); showToast(msg);
+});
+$('homeImportBtn').addEventListener('click', function() {
+  $('detailSheet').classList.add('on');
+  setTimeout(function() {
+    $('dataCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('importText').focus();
+  }, 80);
+});
+
 function renderNisaCharts(){
   var tot=nisaTotal(), pri=nisaPrincipal(), pie=$('nisaPie'), line=$('nisaLine');
   if(!S.nisa.length||tot<=0){ pie.innerHTML='<div class="empty">銘柄がありません。</div>'; line.innerHTML='<div class="empty">データがありません。</div>'; return; }
@@ -2564,7 +2691,7 @@ $('btnExport').addEventListener('click', function() {
   setTimeout(function() { URL.revokeObjectURL(a.href); }, 2000);
 });
 $('btnImport').addEventListener('click', function() { $('importFile').click(); });
-function importDataText(text) {
+function importDataTextInner(text) {
     try {
       var d = JSON.parse(text);
       /* 週次NISA更新JSON（{"nisaH":[...]}）は評価額だけを更新する */
@@ -2672,6 +2799,50 @@ function importDataText(text) {
       alert('復元しました');
     } catch (e) { alert('読み込めませんでした：' + e.message); }
 }
+
+function importSnapshot() {
+  var bills = {};
+  (S.bills || []).filter(function(b) { return !b.paid; }).forEach(function(b) { bills[b.debit] = (bills[b.debit] || 0) + num(b.amount); });
+  return {
+    spendable: spendable(), bank: bankTotal(), bills: bills,
+    cards: (S.cards || []).length,
+    cashTotal: cashSum('', ''), cashCount: cashCount('', ''),
+    nisa: nisaTotal(), fixed: fixedTotal()
+  };
+}
+function showImportDiff(before) {
+  var after = importSnapshot();
+  var lines = [];
+  if (after.spendable !== before.spendable) lines.push('あといくら使っていいか：' + yen(before.spendable) + ' → <b>' + yen(after.spendable) + '</b>');
+  var keys = {};
+  Object.keys(before.bills).forEach(function(k) { keys[k] = 1; });
+  Object.keys(after.bills).forEach(function(k) { keys[k] = 1; });
+  Object.keys(keys).sort().forEach(function(k) {
+    if (num(before.bills[k]) !== num(after.bills[k])) lines.push(Number(k.split('-')[1]) + '月引き落とし確定額：' + yen(num(before.bills[k])) + ' → <b>' + yen(num(after.bills[k])) + '</b>');
+  });
+  if (after.cards !== before.cards) lines.push('クレカ明細：' + before.cards + '件 → <b>' + after.cards + '件</b>');
+  if (after.bank !== before.bank) lines.push('口座残高：' + yen(before.bank) + ' → <b>' + yen(after.bank) + '</b>');
+  if (after.cashTotal !== before.cashTotal || after.cashCount !== before.cashCount) lines.push('現金記録：' + before.cashCount + '件 ' + yen(before.cashTotal) + ' → <b>' + after.cashCount + '件 ' + yen(after.cashTotal) + '</b>');
+  if (after.nisa !== before.nisa) lines.push('NISA評価額：' + yen(before.nisa) + ' → <b>' + yen(after.nisa) + '</b>');
+  if (after.fixed !== before.fixed) lines.push('固定費（月額）：' + yen(before.fixed) + ' → <b>' + yen(after.fixed) + '</b>');
+  var box = $('importResult');
+  if (!lines.length) { box.classList.remove('on'); box.innerHTML = ''; return; }
+  box.innerHTML = '<b>取り込みで変わったところ</b><br>' + lines.join('<br>');
+  box.classList.add('on');
+}
+function importDataText(text) {
+  var before = importSnapshot();
+  importDataTextInner(text);
+  showImportDiff(before);
+}
+$('btnPasteClipboard').addEventListener('click', function() {
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    navigator.clipboard.readText().then(function(t) {
+      if (t) { $('importText').value = t; showToast('貼り付けました。「取り込む」を押してね'); }
+      else { $('importText').focus(); }
+    }).catch(function() { $('importText').focus(); alert('自動で貼れませんでした。欄を長押しして貼り付けてね'); });
+  } else { $('importText').focus(); alert('欄を長押しして貼り付けてね'); }
+});
 $('btnImportText').addEventListener('click', function() {
   var text = $('importText').value.trim();
   if (!text) { alert('JSONを貼り付けてください'); return; }
