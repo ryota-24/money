@@ -445,6 +445,14 @@
   .import-result { display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--gold);
     background:var(--gold-tint); border-radius:12px; font-size:14px; line-height:1.8; }
   .import-result.on { display:block; }
+  /* Version 82: 鮮度バッジ・除外項目（スマホ幅で折り返す） */
+  .fresh-badges { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  .fresh-badge { display:inline-block; max-width:100%; box-sizing:border-box; background:var(--gold-tint);
+    border:1px solid var(--gold); border-radius:99px; padding:4px 10px; font-size:12px; font-weight:700;
+    line-height:1.4; overflow-wrap:anywhere; }
+  details.excluded { margin-top:12px; border-top:1px solid var(--line); }
+  details.excluded summary { cursor:pointer; font-weight:700; font-size:14px; padding:11px 0; overflow-wrap:anywhere; }
+  details.excluded .amt { color:var(--muted); }
   body.masked .toast { filter:blur(8px); }
 </style>
 </head>
@@ -452,7 +460,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 81</div>
+  <div class="ver-cursive" id="verTop">Version 82</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -524,7 +532,7 @@
       <div class="import-result" id="importResult"></div>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 81</p>
+      <p class="note" id="appVer">アプリ版 Version 82</p>
     </div>
     </div></div>
   </section>
@@ -997,6 +1005,15 @@ function sampleData() {
 /* ===== 状態 ===== */
 var S;
 function normalizeState() {
+  if (!S || typeof S !== 'object' || Array.isArray(S)) S = {};
+  ['accounts','cards','nisa','sch','fixed','bills','incomes','shares'].forEach(function(k) {
+    if (!Array.isArray(S[k])) S[k] = [];
+  });
+  if (S.cardState && typeof S.cardState !== 'object') S.cardState = null;
+  if (S.cardState) {
+    if (S.cardState.statement && typeof S.cardState.statement !== 'object') S.cardState.statement = null;
+    if (S.cardState.pending && typeof S.cardState.pending !== 'object') S.cardState.pending = null;
+  }
   if (!S.sharesMigrated && Array.isArray(S.shares) && S.shares.length) {
     S.receivables = Array.isArray(S.receivables) ? S.receivables : [];
     S.shares.forEach(function(x) {
@@ -1022,7 +1039,9 @@ function normalizeState() {
   if (!S.scholar || typeof S.scholar !== 'object') {
     S.scholar = { balance: S.sch.reduce(function(a, x) { return a + (x.kind === 'in' ? num(x.amount) : -num(x.amount)); }, 0),
       monthly: 0, rate: 0, day: 27, accountId: '', remaining: 0, lastApplied: ymOf(new Date()) };
-  } }
+  }
+  reconcileBalanceAnchor();
+}
 function load() {
   try {
     var raw = localStorage.getItem(KEY);
@@ -1055,12 +1074,12 @@ function billFor(card, debit) {
 }
 function creditUnpaid() {
   var t = S.bills.filter(function(b) { return !b.paid; }).reduce(function(a, b) { return a + num(b.amount); }, 0);
-  t += S.cards.filter(function(x) { return !x.paid && !x.inBill; }).reduce(function(a, x) { return a + num(x.amount); }, 0);
+  t += S.cards.filter(function(x) { return !cardEntryCoverReason(x); }).reduce(function(a, x) { return a + num(x.amount); }, 0);
   return t;
 }
 function creditUnpaidCount() {
   var n = S.bills.filter(function(b) { return !b.paid; }).length;
-  n += S.cards.filter(function(x) { return !x.paid && !x.inBill; }).length;
+  n += S.cards.filter(function(x) { return !cardEntryCoverReason(x); }).length;
   return n;
 }
 function creditThisMonth() { var t = ymOf(new Date()); return S.cards.filter(function(x) { return (x.date || '').slice(0, 7) === t; }).reduce(function(a, x) { return a + num(x.amount); }, 0); }
@@ -1097,7 +1116,8 @@ function applyScholarPayments() {
     var acc = null;
     S.accounts.forEach(function(a) { if (a.id === sc.accountId) acc = a; });
     if (!acc) acc = S.accounts[0] || null;
-    if (acc) acc.balance = num(acc.balance) - Math.round(pay);
+    var scholarAnchor = balanceAnchor();
+    if (acc && (!scholarAnchor || next > scholarAnchor)) acc.balance = num(acc.balance) - Math.round(pay);
     S.sch.push({ id: uid(), name: '奨学金 返済（自動）', amount: Math.round(pay),
       date: ymOf(next) + '-' + pad(next.getDate()), kind: 'out' });
     sc.lastApplied = ymOf(next);
@@ -1116,22 +1136,30 @@ function incomeDateInMonth(x, year, monthIdx) {
    残高確認日が入金日以降なら、その入金は確認した残高に含まれているので足さずに反映済みとして記録だけする。 */
 function applyIncomes() {
   var now = new Date(); now.setHours(0, 0, 0, 0);
-  var ym = ymOf(now);
-  var conf = parseDateStr(meta().balanceConfirmedAt);
+  var anchor = balanceAnchor();
   var changed = false;
   (S.incomes || []).forEach(function(x) {
-    var d = incomeDateInMonth(x, now.getFullYear(), now.getMonth());
-    if (!d || d > now) return;
-    if (x.lastAppliedYm === ym) return;
-    if (!conf || conf < d) {
+    /* anchorがある場合は直近3か月分まで遡って未反映の入金を拾う。anchor無しは従来通り今月分のみ */
+    var startK = anchor ? -3 : 0;
+    for (var k = startK; k <= 0; k++) {
+      var d = incomeDateInMonth(x, now.getFullYear(), now.getMonth() + k);
+      if (!d || d > now) continue;
+      var ym = ymOf(d);
+      if (x.lastAppliedYm && x.lastAppliedYm >= ym) continue;
+      if (anchor && d <= anchor) {
+        /* 確認した残高に含まれているので足さず、反映済みとして記録だけする */
+        x.lastAppliedYm = ym;
+        changed = true;
+        continue;
+      }
       var acc = null;
       S.accounts.forEach(function(a) { if (a.id === x.accountId) acc = a; });
       if (!acc) acc = S.accounts[0] || null;
-      if (!acc) return; /* 入金先が無ければ反映済みにしない（口座追加後に反映される） */
+      if (!acc) return;
       acc.balance = num(acc.balance) + num(x.amount);
+      x.lastAppliedYm = ym;
+      changed = true;
     }
-    x.lastAppliedYm = ym;
-    changed = true;
   });
   if (changed) save();
 }
@@ -1254,81 +1282,141 @@ function applyTransportDaily() {
   }
   if (changed || !t.lastAdded) save();
 }
-function cashEvents(days) {
+/* Version 82: 残高アンカー基準のイベント生成。
+   主役 = 現在の口座残高 + 翌月末までの収入 - 翌月末までの支払い（定義は不変）。
+   anchor以前のイベントは除外し、anchorより後で既に過ぎた未反映の支払い・入金は
+   今日分として数える（消えて過大表示にならないように）。過去分は92日まで遡る。 */
+function cashEventsDetailed(days) {
   var now = new Date(); now.setHours(0, 0, 0, 0);
   var end = new Date(now); end.setDate(end.getDate() + days);
+  var anchor = balanceAnchor();
+  var pastLimit = new Date(now); pastLimit.setDate(pastLimit.getDate() - 92);
   var ev = [];
-  function add(date, amount, label) {
-    if (date >= now && date <= end) ev.push({ date: date, amount: amount, label: label });
+  var excluded = [];
+  var excludedMap = {};
+  function exclude(label, amount, reason) {
+    var amt = Math.abs(num(amount));
+    if (!amt) return;
+    var key = label + '|' + reason;
+    if (!excludedMap[key]) {
+      excludedMap[key] = { label: label, amount: 0, reason: reason, count: 0 };
+      excluded.push(excludedMap[key]);
+    }
+    excludedMap[key].amount += amt;
+    excludedMap[key].count++;
+  }
+  function addEvent(date, amount, label) {
+    if (!date || date > end) return;
+    if (anchor && date <= anchor) { exclude(label, amount, '残高確認日以前のため除外'); return; }
+    if (!anchor && date < now) return;
+    if (date < pastLimit) { exclude(label, amount, '92日より前のため対象外（残高確認が古い）'); return; }
+    ev.push({ date: date < now ? new Date(now) : date, actualDate: date, amount: amount, label: label, past: date < now });
+  }
+  function monthOffsets() {
+    var out = [];
+    for (var k = -4; k < 8; k++) {
+      var d = new Date(now.getFullYear(), now.getMonth() + k, 1);
+      if (d > end) break;
+      out.push(k);
+    }
+    return out;
   }
   function monthlyDates(day, months) {
     var out = [];
-    for (var k = 0; k < 5; k++) {
+    monthOffsets().forEach(function(k) {
       var d = dateOfDay(now.getFullYear(), now.getMonth() + k, day || 27);
-      if (months && months.indexOf(d.getMonth() + 1) < 0) continue;
-      out.push(d);
-    }
+      if (months && months.indexOf(d.getMonth() + 1) < 0) return;
+      if (d <= end) out.push(d);
+    });
     return out;
   }
   S.incomes.forEach(function(x) {
     monthlyDates(num(x.day), x.freq === 'bonus' ? (x.months && x.months.length ? x.months : [6, 12]) : null)
       .forEach(function(d) {
-        /* 自動反映済みの月は残高に入っているので二重に足さない */
-        if (x.lastAppliedYm && x.lastAppliedYm === ymOf(d)) return;
-        add(d, num(x.amount), x.name);
+        if (anchor && d <= anchor) { exclude(x.name, x.amount, '残高確認日以前のため除外'); return; }
+        if (x.lastAppliedYm && x.lastAppliedYm === ymOf(d)) {
+          exclude(x.name, x.amount, '残高に反映済みのため除外');
+          return;
+        }
+        addEvent(d, num(x.amount), x.name);
       });
   });
   S.fixed.forEach(function(x) {
     if (x.pay === 'card') {
-      /* カード払い固定費は翌月の引き落としとして計上。確定額が入っている月は確定額を正とする */
-      [0,1,2,3,4].map(function(k) { return cardDebitDate(now.getFullYear(), now.getMonth() + k); }).forEach(function(d) {
+      monthOffsets().forEach(function(k) {
+        var d = cardDebitDate(now.getFullYear(), now.getMonth() + k);
+        if (d > end) return;
         var dm = ymOf(d);
-        var covered = S.bills.some(function(b) {
-          if (b.paid || b.debit !== dm || b.card !== x.card) return false;
-          return !(b.includedFixed && b.includedFixed[x.id] === false);
-        });
-        if (!covered) add(d, -num(x.amount), x.name + '（カード）');
+        var bill = billFor(x.card, dm);
+        var covered = bill && (bill.cardStateCover || !(bill.includedFixed && bill.includedFixed[x.id] === false));
+        if (covered) {
+          exclude(x.name + '（カード固定費）', x.amount,
+            bill.isPendingEstimate ? '見込み額に含まれるため除外' : '確定額／請求額に含まれるため除外');
+          return;
+        }
+        addEvent(d, -num(x.amount), x.name + '（カード）');
       });
     } else {
-      monthlyDates(num(x.day), null).forEach(function(d) { add(d, -num(x.amount), x.name); });
+      monthlyDates(num(x.day), null).forEach(function(d) { addEvent(d, -num(x.amount), x.name); });
     }
   });
-  function debitDate(ym) {
-    var p = (ym || '').split('-').map(Number);
-    if (!p[0]) return now;
-    var d = cardDebitDate(p[0], p[1] - 1);
-    return d < now ? now : d;
-  }
-  S.bills.filter(function(b) { return !b.paid; }).forEach(function(b) {
-    add(debitDate(b.debit), -num(b.amount), b.card + ' 確定額');
+  S.bills.forEach(function(b) {
+    var d = billDebitDate(b);
+    var label = b.card + ' ' + (b.isPendingEstimate ? 'カード見込み額（未確定）'
+      : (b.cardStateCover ? 'カード確定額' : 'カード請求額'));
+    if (b.paid) { exclude(label, b.amount, '支払い済みのため除外'); return; }
+    if (d) addEvent(d, -num(b.amount), label);
   });
-  /* クレカ払いの割り勘は、引き落とし月に支払いとして計上する */
   (Array.isArray(S.shares) ? S.shares : []).forEach(function(x) {
-    if (x.inBill) return;
+    if (x.inBill) { exclude('割り勘 ' + (x.memo || x.who || ''), x.amount, '請求額に含まれるため除外'); return; }
     var debit = x.debit;
     if (!debit && x.card === undefined && x.date) {
       var dp = x.date.split('-').map(Number);
       debit = ymOf(new Date(dp[0], dp[1], 1));
     }
-    if (debit) add(debitDate(debit), -num(x.amount), '割り勘 ' + (x.memo || x.who));
+    if (debit) {
+      var p = debit.split('-').map(Number);
+      addEvent(cardDebitDate(p[0], p[1] - 1), -num(x.amount), '割り勘 ' + (x.memo || x.who || ''));
+    }
   });
   var grouped = {};
-  S.cards.filter(function(x) { return !x.paid && !x.inBill; }).forEach(function(x) {
+  S.cards.forEach(function(x) {
+    var reason = cardEntryCoverReason(x);
+    if (reason) { exclude((x.memo || 'カード明細') + '（' + ymLabel(x.debit) + '引き落とし）', x.amount, reason); return; }
+    var p = String(x.debit || '').split('-').map(Number);
+    if (!p[0] || !p[1]) return;
+    var d = cardDebitDate(p[0], p[1] - 1);
     var key = x.card + '|' + x.debit;
-    grouped[key] = (grouped[key] || 0) + num(x.amount);
+    if (!grouped[key]) grouped[key] = { date: d, amount: 0, label: x.card + ' 利用分' };
+    grouped[key].amount += num(x.amount);
   });
   Object.keys(grouped).forEach(function(key) {
-    var parts = key.split('|');
-    add(debitDate(parts[1]), -grouped[key], parts[0] + ' 利用分');
+    addEvent(grouped[key].date, -grouped[key].amount, grouped[key].label);
   });
   if (schMonthly() > 0) {
     monthlyDates(num(S.scholar.day), null).forEach(function(d) {
-      if (S.scholar.lastApplied && S.scholar.lastApplied === ymOf(d)) return;
-      add(d, -schMonthly(), '奨学金返済');
+      if (anchor && d <= anchor) { exclude('奨学金返済', schMonthly(), '残高確認日以前のため除外'); return; }
+      if (S.scholar.lastApplied && S.scholar.lastApplied === ymOf(d)) {
+        exclude('奨学金返済', schMonthly(), '残高に反映済みのため除外');
+        return;
+      }
+      addEvent(d, -schMonthly(), '奨学金返済');
     });
   }
-  return ev.sort(function(a, b) { return a.date - b.date; });
+  var recOpen = receivablesTotal();
+  if (recOpen) exclude('返してもらう分（未精算）', recOpen, '主役に入れず参考表示のため除外');
+  var recSettled = (Array.isArray(S.receivables) ? S.receivables : [])
+    .filter(function(x) { return x.settled; })
+    .reduce(function(a, x) { return a + num(x.amount); }, 0);
+  if (recSettled) exclude('返してもらう分（精算済み）', recSettled, '精算済みのため除外');
+  if (typeof cashMonthTotal === 'function' && cashMonthTotal()) {
+    exclude('現金で使った分（今月）', cashMonthTotal(), '記録専用のため除外');
+  }
+  if (nisaTotal()) exclude('NISA評価額', nisaTotal(), '使えるお金に入れないため除外');
+  ev.sort(function(a, b) { return (a.date - b.date) || (a.amount - b.amount); });
+  return { events: ev, excluded: excluded };
 }
+function cashEvents(days) { return cashEventsDetailed(days).events; }
 function cashForecast(days) {
   var bal = bankTotal();
   var min = { balance: bal, date: new Date(), days: 0 };
@@ -1343,19 +1431,29 @@ function cashForecast(days) {
 }
 function spendableCalc() {
   var now = new Date(); now.setHours(0, 0, 0, 0);
-  var ev = cashEvents(120);
-  /* 翌月末まで：その期間に入る給与・ボーナスも、支払いも、全部数える */
+  var detailed = cashEventsDetailed(120);
+  /* 翌月末まで：その期間に入る給与・ボーナスも、支払いも、全部数える（主役の定義は不変） */
   var horizon = new Date(now.getFullYear(), now.getMonth() + 2, 0);
   var inTotal = 0, out = 0, inLabels = [], items = [];
-  ev.forEach(function(e) {
+  detailed.events.forEach(function(e) {
     if (e.date > horizon) return;
     items.push(e);
-    if (e.amount > 0) { inTotal += e.amount; inLabels.push((e.date.getMonth() + 1) + '/' + e.date.getDate() + ' ' + e.label); }
+    if (e.amount > 0) { inTotal += e.amount; inLabels.push((e.actualDate.getMonth() + 1) + '/' + e.actualDate.getDate() + ' ' + e.label); }
     else out += -e.amount;
   });
-  items.sort(function(a, b) { return a.date - b.date; });
+  items.sort(function(a, b) { return (a.date - b.date) || (a.amount - b.amount); });
   var value = bankTotal() + inTotal - out;
-  return { value: value, inTotal: inTotal, inLabels: inLabels, out: out, horizon: horizon, items: items };
+  /* 比較用：期間中で一番きつい時点。過ぎた未反映分は今日時点でまとめて反映した残高から始める */
+  var bal = bankTotal();
+  items.forEach(function(e) { if (e.past) bal += e.amount; });
+  var minBalance = bal, minDate = new Date(now);
+  items.forEach(function(e) {
+    if (e.past) return;
+    bal += e.amount;
+    if (bal < minBalance) { minBalance = bal; minDate = e.date; }
+  });
+  return { value: value, inTotal: inTotal, inLabels: inLabels, out: out, horizon: horizon, items: items,
+    minBalance: minBalance, minDate: minDate, excluded: detailed.excluded };
 }
 function spendable() { return spendableCalc().value; }
 function receivablesTotal() {
@@ -1364,11 +1462,86 @@ function receivablesTotal() {
     .reduce(function(a, x) { return a + num(x.amount); }, 0);
 }
 function meta() { if (!S.meta || typeof S.meta !== 'object') S.meta = {}; return S.meta; }
+function isValidDateStr(ds) {
+  if (typeof ds !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(ds)) return false;
+  var p = ds.split('-').map(Number);
+  var d = new Date(p[0], p[1] - 1, p[2]);
+  return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
+}
+function isValidYmStr(ym) {
+  if (typeof ym !== 'string' || !/^\d{4}-\d{2}$/.test(ym)) return false;
+  var m = Number(ym.split('-')[1]);
+  return m >= 1 && m <= 12;
+}
 function parseDateStr(ds) {
-  if (!ds) return null;
-  var p = String(ds).split('-').map(Number);
-  if (!p[0] || !p[1] || !p[2]) return null;
+  if (!isValidDateStr(ds)) return null;
+  var p = ds.split('-').map(Number);
   return new Date(p[0], p[1] - 1, p[2]);
+}
+function dateStrOf(d) { return ymOf(d) + '-' + pad(d.getDate()); }
+function balanceAnchor() { return parseDateStr(meta().balanceConfirmedAt); }
+function billDebitDate(b) {
+  if (b && isValidDateStr(b.debitDate)) return parseDateStr(b.debitDate);
+  if (b && isValidYmStr(b.debit)) {
+    var p = b.debit.split('-').map(Number);
+    return cardDebitDate(p[0], p[1] - 1);
+  }
+  return null;
+}
+/* 残高確認日以前に引き落とされたカード請求は、確認した残高に反映済みとして支払い済みにする */
+function reconcileBalanceAnchor() {
+  var anchor = balanceAnchor();
+  if (!anchor || !Array.isArray(S.bills)) return false;
+  var changed = false;
+  S.bills.forEach(function(b) {
+    var d = billDebitDate(b);
+    if (d && d <= anchor && !b.paid) { b.paid = true; changed = true; }
+  });
+  if (S.cardState && S.cardState.statement && isValidDateStr(S.cardState.statement.debitDate)) {
+    if (parseDateStr(S.cardState.statement.debitDate) <= anchor && !S.cardState.statement.isPaid) {
+      S.cardState.statement.isPaid = true;
+      changed = true;
+    }
+  }
+  return changed;
+}
+/* カード明細が請求総額・見込み総額に含まれていて二重計上になる場合は、その理由を返す */
+function cardEntryCoverReason(x) {
+  if (!x) return '対象外のため除外';
+  if (x.paid) return '支払い済みのため除外';
+  var cs = (S.cardState && typeof S.cardState === 'object') ? S.cardState : null;
+  if (cs && (!cs.card || x.card === cs.card)) {
+    if (cs.statement && isValidDateStr(cs.statement.debitDate) &&
+        x.debit === cs.statement.debitDate.slice(0, 7)) {
+      return '確定額に含まれるため除外';
+    }
+    if (cs.pending && isValidDateStr(cs.pending.debitDate) && isValidDateStr(cs.pending.asOfDate) &&
+        x.debit === cs.pending.debitDate.slice(0, 7) && x.date && x.date <= cs.pending.asOfDate) {
+      return '見込み額に含まれるため除外';
+    }
+  }
+  if (x.inBill && billFor(x.card, x.debit)) return '請求額に含まれるため除外';
+  return null;
+}
+function syncCardStateBillAmount(b) {
+  if (!b || !S.cardState) return;
+  if (String(b.id || '').indexOf('cardstate-statement-') === 0 && S.cardState.statement) {
+    S.cardState.statement.confirmedAmount = num(b.amount);
+    S.cardState.statement.isPaid = !!b.paid;
+  }
+  if (String(b.id || '').indexOf('cardstate-pending-') === 0 && S.cardState.pending) {
+    S.cardState.pending.estimatedAmount = num(b.amount);
+  }
+}
+function daysAgoLabel(ds) {
+  var d = parseDateStr(ds);
+  if (!d) return '未記録';
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  var diff = Math.round((now - d) / 86400000);
+  var base = (d.getMonth() + 1) + '/' + d.getDate();
+  if (diff === 0) return base + '（今日）';
+  if (diff > 0) return base + '（' + diff + '日前）';
+  return base + '（未来の日付）';
 }
 function mdLabel(ds) { var d = parseDateStr(ds); return d ? (d.getMonth() + 1) + '/' + d.getDate() : '未記録'; }
 function latestMonthlyDate(day, now) {
@@ -1450,7 +1623,7 @@ function heroExtraHtml() {
   lines.push('返してもらったら残るお金 ' + yen(spendable() + rec) + '（返してもらう分 ' + yen(rec) + '）');
   lines.push(deltaLine());
   var stale = balanceStaleReasons();
-  var fresh = '口座残高：' + mdLabel(m.balanceConfirmedAt) + '確認 ／ 明細データ：' + mdLabel(m.cardSyncedAt) + '更新';
+  var fresh = '口座残高：' + mdLabel(m.balanceConfirmedAt) + '確認 ／ 明細データ：' + mdLabel(m.cardImportedAt || m.cardSyncedAt) + '更新';
   if (stale.length) {
     lines.push(fresh);
     lines.push('<span class="warn">' + esc(stale[0]) + '。残高を確認してね</span><button type="button" id="btnBalanceChecked">確認した</button>');
@@ -1506,6 +1679,7 @@ function renderHero() {
   if (bc) bc.addEventListener('click', function(e) {
     e.stopPropagation();
     meta().balanceConfirmedAt = todayStr();
+    reconcileBalanceAnchor();
     save(); renderAll();
   });
   $('hDots').innerHTML = '';
@@ -1618,7 +1792,7 @@ function cardDebitTotal(ym) {
   var bill = null;
   S.bills.forEach(function(b) { if (b.debit === ym && !b.paid) bill = b; });
   if (bill) t += num(bill.amount);
-  S.cards.forEach(function(x) { if (x.debit === ym && !x.paid && !x.inBill) t += num(x.amount); });
+  S.cards.forEach(function(x) { if (x.debit === ym && !cardEntryCoverReason(x)) t += num(x.amount); });
   (Array.isArray(S.shares) ? S.shares : []).forEach(function(x) {
     if (x.inBill) return;
     var debit = x.debit;
@@ -1627,7 +1801,7 @@ function cardDebitTotal(ym) {
   });
   S.fixed.forEach(function(f) {
     if (f.pay !== 'card') return;
-    var included = bill && bill.includedFixed && bill.includedFixed[f.id] !== false;
+    var included = bill && (bill.cardStateCover || (bill.includedFixed && bill.includedFixed[f.id] !== false));
     if (!included) t += num(f.amount);
   });
   return t;
@@ -1638,12 +1812,25 @@ function renderHome() {
   $('qBankSub').textContent = S.accounts.length + '口座';
   (function() {
     var c = spendableCalc();
-    var html = '<div class="item"><div class="grow"><div class="name">口座残高</div></div><div class="amt num">' + yen(bankTotal()) + '</div></div>';
+    var m82 = meta();
+    var cardAt82 = m82.cardImportedAt || m82.cardSyncedAt;
+    var now82 = new Date();
+    var html = '<div class="fresh-badges">' +
+      '<span class="fresh-badge">残高確認日：' + esc(daysAgoLabel(m82.balanceConfirmedAt)) + '</span>' +
+      '<span class="fresh-badge">カードJSON反映日：' + esc(daysAgoLabel(cardAt82)) + '</span>' +
+      '<span class="fresh-badge">計算対象期間：' + (now82.getMonth() + 1) + '/' + now82.getDate() + '〜' +
+        (c.horizon.getMonth() + 1) + '/' + c.horizon.getDate() + '（翌月末まで）</span></div>';
+    html += '<div class="item"><div class="grow"><div class="name">口座残高</div></div><div class="amt num">' + yen(bankTotal()) + '</div></div>';
     c.items.forEach(function(e) {
-      html += '<div class="item"><div class="grow"><div class="name">' + (e.date.getMonth() + 1) + '/' + e.date.getDate() + ' ' + esc(e.label) + '</div></div>' +
+      var d82 = e.actualDate || e.date;
+      html += '<div class="item"><div class="grow"><div class="name">' + (d82.getMonth() + 1) + '/' + d82.getDate() + ' ' + esc(e.label) +
+        (e.past ? '<div class="meta">過ぎた分（残高に未反映として数えています）</div>' : '') + '</div></div>' +
         '<div class="amt num" style="color:' + (e.amount > 0 ? 'var(--pos)' : 'var(--neg)') + '">' + (e.amount > 0 ? '＋' : '－') + yen(Math.abs(e.amount)) + '</div></div>';
     });
-    html += '<div class="item"><div class="grow"><div class="name"><b>' + (c.horizon.getMonth() + 1) + '月末に残る見込み</b></div></div><div class="amt num"><b>' + yen(c.value) + '</b></div></div>';
+    html += '<div class="item"><div class="grow"><div class="name"><b>' + (c.horizon.getMonth() + 1) + '月末に残る見込み（主役）</b></div></div><div class="amt num"><b>' + yen(c.value) + '</b></div></div>';
+    html += '<div class="item"><div class="grow"><div class="name">一番きつい時点の残高見込み（比較用）</div>' +
+      '<div class="meta">' + (c.minDate.getMonth() + 1) + '/' + c.minDate.getDate() + '頃。主役は上の翌月末着地額です</div></div>' +
+      '<div class="amt num" style="color:' + (c.minBalance >= 0 ? 'var(--pos)' : 'var(--neg)') + '"><b>' + yen(c.minBalance) + '</b></div></div>';
     /* 翌々月の給与日まで持つか */
     var salary = S.incomes.find(function(x) { return x.freq !== 'bonus' && /給与/.test(x.name); }) || S.incomes.find(function(x) { return x.freq !== 'bonus'; });
     if (salary) {
@@ -1653,6 +1840,15 @@ function renderHome() {
       var bal = bankTotal();
       ev2.forEach(function(e) { if (e.date < payDate) bal += e.amount; });
       html += '<div class="item"><div class="grow"><div class="name">' + (payDate.getMonth() + 1) + '/' + payDate.getDate() + ' 給与の直前に残る見込み</div><div class="meta">' + (bal >= 0 ? '給与まで持つ' : '給与まで持たない') + '</div></div><div class="amt num" style="color:' + (bal >= 0 ? 'var(--pos)' : 'var(--neg)') + '"><b>' + yen(bal) + '</b></div></div>';
+    }
+    if (c.excluded && c.excluded.length) {
+      html += '<details class="excluded"><summary>除外された項目（' + c.excluded.length + '種類）</summary>';
+      c.excluded.forEach(function(x) {
+        html += '<div class="item"><div class="grow"><div class="name">' + esc(x.label) + '</div>' +
+          '<div class="meta">' + esc(x.reason) + (x.count > 1 ? ' ／ ' + x.count + '件分' : '') + '</div></div>' +
+          '<div class="amt num">' + yen(x.amount) + '</div></div>';
+      });
+      html += '</details>';
     }
     $('calcBreakdown').innerHTML = html;
     (function() {
@@ -1824,6 +2020,7 @@ $('bankSave').addEventListener('click', function() {
     S.accounts.push({ id: uid(), name: name, balance: bal });
   }
   meta().balanceConfirmedAt = todayStr();
+  reconcileBalanceAnchor();
   resetBankForm(); save(); renderAll();
 });
 $('bankCancel').addEventListener('click', resetBankForm);
@@ -1936,18 +2133,19 @@ function renderCredit() {
   $('creditCount').textContent = '未払い ' + creditUnpaidCount() + '件';
   var byCard = {};
   S.bills.filter(function(b) { return !b.paid; }).forEach(function(b) { byCard[b.card] = (byCard[b.card] || 0) + num(b.amount); });
-  unpaid.forEach(function(x) { if (!x.inBill) byCard[x.card] = (byCard[x.card] || 0) + num(x.amount); });
+  unpaid.forEach(function(x) { if (!cardEntryCoverReason(x)) byCard[x.card] = (byCard[x.card] || 0) + num(x.amount); });
   $('creditChips').innerHTML = Object.keys(byCard).map(function(n) {
     return '<span class="chip">' + esc(n) + ' <span class="num">' + yen(byCard[n]) + '</span></span>';
   }).join('');
   cardNameOptions();
   function cardRow(x, paidSection) {
-    var covered = !x.paid && !!x.inBill && !!billFor(x.card, x.debit);
+    var coverReason = cardEntryCoverReason(x);
+    var covered = !x.paid && !!coverReason;
     var row = document.createElement('div'); row.className = 'item' + (x.paid ? ' paid' : '') + (covered ? ' covered' : '');
-    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.memo || '（メモなし）') + (covered ? '<span class="badge">確定額に含まれます</span>' : '') + '</div><div class="meta">' +
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.memo || '（メモなし）') + (covered ? '<span class="badge">請求額に含まれます</span>' : '') + '</div><div class="meta">' +
       esc(x.card) + ' ／ ' + dateLabel(x.date) + ' 利用 ／ ' + ymLabel(x.debit) + '引き落とし</div></div><div class="amt num">' + yen(x.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
-    if (!x.paid && billFor(x.card, x.debit)) {
+    if (!x.paid && billFor(x.card, x.debit) && coverReason !== '確定額に含まれるため除外' && coverReason !== '見込み額に含まれるため除外') {
       var bi = document.createElement('button'); bi.className = 'small' + (x.inBill ? ' blue' : '');
       bi.textContent = x.inBill ? '確定額に含まれている' : '確定額に含まれていない';
       bi.addEventListener('click', function() { x.inBill = !x.inBill; save(); renderAll(); });
@@ -2012,7 +2210,8 @@ function renderCredit() {
   var bl = $('billList'); bl.innerHTML = '';
   S.bills.slice().sort(function(a, b) { return a.debit < b.debit ? -1 : 1; }).forEach(function(b) {
     var row = document.createElement('div'); row.className = 'item' + (b.paid ? ' paid' : '');
-    row.innerHTML = '<div class="grow"><div class="name">' + esc(b.card) + ' ／ ' + ymLabel(b.debit) + '引き落とし</div><div class="meta">確定した請求額</div></div><div class="amt num">' + yen(b.amount) + '</div>';
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(b.card) + ' ／ ' + ymLabel(b.debit) + '引き落とし</div><div class="meta">' +
+      (b.isPendingEstimate ? '未確定の見込み額（計上済み＋未計上固定費込み）' : '確定した請求額') + '</div></div><div class="amt num">' + yen(b.amount) + '</div>';
     var bc = document.createElement('div'); bc.className = 'btn-col';
     var bt = document.createElement('button'); bt.className = 'small blue'; bt.textContent = b.paid ? '戻す' : '支払済';
     bt.addEventListener('click', function() {
@@ -2043,7 +2242,7 @@ function renderCredit() {
     });
     bc.appendChild(be); bc.appendChild(bt); bc.appendChild(bd); row.appendChild(bc);
     bl.appendChild(row);
-    if (!b.paid) {
+    if (!b.paid && !b.cardStateCover) {
       /* 照合：確定額と、含まれている明細・固定費・割り勘の合計との差額を常に出す */
       var entriesIn = S.cards.filter(function(x) { return !x.paid && x.debit === b.debit && x.card === b.card && x.inBill; })
         .reduce(function(a, x) { return a + num(x.amount); }, 0);
@@ -2061,7 +2260,7 @@ function renderCredit() {
         ' ／ 明細合計 ' + yen(detailTotal) + '（明細 ' + yen(entriesIn) + '＋固定費 ' + yen(fixedIn) + '＋割り勘 ' + yen(sharesIn) + '）<br>' + diffText + '</div></div>';
       bl.appendChild(rec);
     }
-    if (!b.paid) {
+    if (!b.paid && !b.cardStateCover) {
       var cardFixed = S.fixed.filter(function(x) { return x.pay === 'card'; });
       if (cardFixed.length) {
         var wrap = document.createElement('div');
@@ -2172,7 +2371,10 @@ $('billSave').addEventListener('click', function() {
   if (amount <= 0) { alert('確定額を入力してください'); return; }
   if (editBillId) {
     var target = S.bills.filter(function(y) { return y.id === editBillId; })[0];
-    if (target) { target.amount = amount; target.debit = debit; }
+    if (target) {
+      if (target.cardStateCover && target.debit !== debit) { target.cardStateCover = false; target.isPendingEstimate = false; S.cardState = null; }
+      target.amount = amount; target.debit = debit; syncCardStateBillAmount(target);
+    }
     editBillId = null;
     $('billSave').textContent = '確定額を追加する'; $('billCancel').style.display = 'none';
     $('billAmount').value = '';
@@ -2182,7 +2384,7 @@ $('billSave').addEventListener('click', function() {
   var existing = billFor(card, debit);
   if (existing) {
     if (!confirm(card + 'の' + ymLabel(debit) + '引き落とし分は既に確定額が入っています。上書きしますか？')) return;
-    existing.amount = amount; existing.paid = false;
+    existing.amount = amount; existing.paid = false; syncCardStateBillAmount(existing);
   } else {
     S.bills.push({ id: uid(), card: card, debit: debit, amount: amount, paid: false });
   }
@@ -2691,6 +2893,121 @@ $('btnExport').addEventListener('click', function() {
   setTimeout(function() { URL.revokeObjectURL(a.href); }, 2000);
 });
 $('btnImport').addEventListener('click', function() { $('importFile').click(); });
+
+/* ===== Version 82: カードJSON取り込み（新形式cardState＋旧cardSync互換・全体検証） ===== */
+function validateImportAmount(v, label) {
+  if (typeof v !== 'number' || !isFinite(v) || v < 0) {
+    throw new Error(label + 'の金額が不正です（0以上の数値で入れてください）');
+  }
+  return v;
+}
+function validateCardState(cs) {
+  if (!cs || typeof cs !== 'object' || Array.isArray(cs)) throw new Error('cardStateの形式が不正です');
+  if (!cs.statement && !cs.pending) throw new Error('cardStateにstatementかpendingのどちらかが必要です');
+  var importedAt = todayStr();
+  if (cs.importedAt != null) {
+    var imp = String(cs.importedAt).slice(0, 10);
+    if (!isValidDateStr(imp)) throw new Error('importedAtの日付が不正です（YYYY-MM-DDで入れてください）');
+    importedAt = imp;
+  }
+  var card = cs.card || (cs.statement && cs.statement.card) || (cs.pending && cs.pending.card) ||
+    S.cardName || 'Olive Gold';
+  if (typeof card !== 'string' || !card.trim()) throw new Error('カード名が不正です');
+  card = card.trim();
+  var out = { importedAt: importedAt, card: card, statement: null, pending: null };
+  if (cs.statement != null) {
+    var st = cs.statement;
+    if (!st || typeof st !== 'object' || Array.isArray(st)) throw new Error('statementの形式が不正です');
+    if (!isValidYmStr(st.closingMonth)) throw new Error('statement.closingMonthが不正です（YYYY-MMで入れてください）');
+    if (!isValidDateStr(st.debitDate)) throw new Error('statement.debitDateが不正です（YYYY-MM-DDで入れてください）');
+    validateImportAmount(st.confirmedAmount, 'statement.confirmedAmount');
+    if (st.isPaid != null && typeof st.isPaid !== 'boolean') throw new Error('statement.isPaidが不正です（trueかfalseで入れてください）');
+    out.statement = { closingMonth: st.closingMonth, debitDate: st.debitDate,
+      confirmedAmount: st.confirmedAmount, isPaid: !!st.isPaid };
+  }
+  if (cs.pending != null) {
+    var pd = cs.pending;
+    if (!pd || typeof pd !== 'object' || Array.isArray(pd)) throw new Error('pendingの形式が不正です');
+    if (!isValidDateStr(pd.asOfDate)) throw new Error('pending.asOfDateが不正です（YYYY-MM-DDで入れてください）');
+    validateImportAmount(pd.estimatedAmount, 'pending.estimatedAmount');
+    var debitDate = pd.debitDate;
+    if (debitDate != null && !isValidDateStr(debitDate)) {
+      throw new Error('pending.debitDateが不正です（YYYY-MM-DDで入れてください）');
+    }
+    if (!debitDate) {
+      /* 導出：確定分があればその翌月、無ければasOfDateの翌月の引き落とし日 */
+      var base = out.statement ? parseDateStr(out.statement.debitDate) : parseDateStr(pd.asOfDate);
+      debitDate = dateStrOf(cardDebitDate(base.getFullYear(), base.getMonth() + 1));
+    }
+    out.pending = { asOfDate: pd.asOfDate, estimatedAmount: pd.estimatedAmount, debitDate: debitDate };
+  }
+  if (out.statement && out.pending &&
+      out.statement.debitDate.slice(0, 7) === out.pending.debitDate.slice(0, 7)) {
+    throw new Error('確定分と見込み分の引き落とし月が同じです');
+  }
+  return out;
+}
+function applyCardState(cs) {
+  S.cardState = cs;
+  meta().cardImportedAt = cs.importedAt;
+  meta().cardSyncedAt = cs.importedAt;
+  function upsert(kind, debitDate, amount, paid, extra) {
+    var debit = debitDate.slice(0, 7);
+    S.bills = S.bills.filter(function(b) {
+      return !(b.card === cs.card && b.debit === debit) && b.id !== 'cardstate-' + kind + '-' + debit;
+    });
+    var includedFixed = {};
+    S.fixed.forEach(function(f) { if (f.pay === 'card') includedFixed[f.id] = true; });
+    var bill = { id: 'cardstate-' + kind + '-' + debit, card: cs.card, debit: debit, debitDate: debitDate,
+      amount: amount, paid: !!paid, includedFixed: includedFixed, cardStateCover: true,
+      isPendingEstimate: kind === 'pending' };
+    if (extra) Object.keys(extra).forEach(function(k) { bill[k] = extra[k]; });
+    S.bills.push(bill);
+  }
+  if (cs.statement) {
+    upsert('statement', cs.statement.debitDate, cs.statement.confirmedAmount, cs.statement.isPaid,
+      { closingMonth: cs.statement.closingMonth });
+  }
+  if (cs.pending) {
+    upsert('pending', cs.pending.debitDate, cs.pending.estimatedAmount, false,
+      { pendingAsOf: cs.pending.asOfDate });
+  }
+  S.cards.forEach(function(x) {
+    if (x.card !== cs.card) return;
+    if (cs.statement && x.debit === cs.statement.debitDate.slice(0, 7)) x.inBill = true;
+    if (cs.pending && x.debit === cs.pending.debitDate.slice(0, 7) && x.date && x.date <= cs.pending.asOfDate) x.inBill = true;
+  });
+  reconcileBalanceAnchor();
+}
+function validateCardSync(sync) {
+  if (!sync || typeof sync !== 'object' || Array.isArray(sync)) throw new Error('cardSyncの形式が不正です');
+  if (!Array.isArray(sync.bills) && !Array.isArray(sync.cards) && !Array.isArray(sync.fixed)) {
+    throw new Error('cardSyncにbills・cards・fixedのどれかが必要です');
+  }
+  ['bills','cards','fixed'].forEach(function(k) {
+    if (sync[k] != null && !Array.isArray(sync[k])) throw new Error('cardSync.' + k + 'が配列ではありません');
+  });
+  (sync.bills || []).forEach(function(b, i) {
+    if (!b || typeof b !== 'object') throw new Error('cardSync.bills[' + i + ']の形式が不正です');
+    validateImportAmount(b.amount, 'cardSync.bills[' + i + '].amount');
+    if (!isValidYmStr(b.debit)) throw new Error('cardSync.bills[' + i + '].debitが不正です（YYYY-MMで入れてください）');
+    if (b.debitDate != null && !isValidDateStr(b.debitDate)) throw new Error('cardSync.bills[' + i + '].debitDateが不正です');
+    if (typeof b.card !== 'string' || !b.card.trim()) throw new Error('cardSync.bills[' + i + '].cardが不正です');
+  });
+  (sync.cards || []).forEach(function(x, i) {
+    if (!x || typeof x !== 'object') throw new Error('cardSync.cards[' + i + ']の形式が不正です');
+    validateImportAmount(x.amount, 'cardSync.cards[' + i + '].amount');
+    if (x.date != null && !isValidDateStr(x.date)) throw new Error('cardSync.cards[' + i + '].dateが不正です');
+    if (x.debit != null && !isValidYmStr(x.debit)) throw new Error('cardSync.cards[' + i + '].debitが不正です');
+  });
+  (sync.fixed || []).forEach(function(f, i) {
+    if (!f || typeof f !== 'object') throw new Error('cardSync.fixed[' + i + ']の形式が不正です');
+    validateImportAmount(f.amount, 'cardSync.fixed[' + i + '].amount');
+    var day = num(f.day);
+    if (!(day >= 1 && day <= 31) && day !== 99) throw new Error('cardSync.fixed[' + i + '].dayが不正です');
+    if (f.pay != null && f.pay !== 'card' && f.pay !== 'bank') throw new Error('cardSync.fixed[' + i + '].payが不正です');
+  });
+}
 function importDataTextInner(text) {
     try {
       var d = JSON.parse(text);
@@ -2756,13 +3073,24 @@ function importDataTextInner(text) {
         S.nisaHistory = d.nisaHistory.filter(function(x){return x&&x.date;}).map(function(x){return {date:String(x.date),total:num(x.total),principal:num(x.principal)};});
         save(); renderAll(); alert('NISAの推移データを取り込みました'); return;
       }
+      /* 新形式カードJSON（{"cardState":{importedAt,statement,pending}}） */
+      if (d && d.cardState && !Array.isArray(d.accounts)) {
+        var normalizedCardState = validateCardState(d.cardState);
+        if (!confirm('カードの確定額と見込み額を、読み込んだ内容で更新しますか？他のデータはそのままです。')) return;
+        applyCardState(normalizedCardState);
+        normalizeState(); save(); renderAll();
+        alert('カード情報を更新しました');
+        return;
+      }
       /* Vpass同期JSON（{"cardSync":{bills,cards,fixed}}）はクレカ関連だけを置き換える */
       if (d && d.cardSync && !Array.isArray(d.accounts)) {
+        validateCardSync(d.cardSync);
         if (!confirm('クレカの確定額・明細・固定費を、読み込んだ内容で更新しますか？他のデータはそのままです。')) return;
         if (Array.isArray(d.cardSync.bills)) S.bills = d.cardSync.bills;
         if (Array.isArray(d.cardSync.cards)) S.cards = d.cardSync.cards;
         if (Array.isArray(d.cardSync.fixed)) S.fixed = d.cardSync.fixed;
-        normalizeState(); meta().cardSyncedAt = todayStr(); save(); renderAll();
+        S.cardState = null;
+        normalizeState(); meta().cardImportedAt = todayStr(); meta().cardSyncedAt = todayStr(); save(); renderAll();
         alert('クレカ情報を更新しました');
         return;
       }
