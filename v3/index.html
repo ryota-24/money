@@ -402,13 +402,23 @@
     button:active { transform:none; }
     .tab.on { animation:none; }
   }
+
+  /* ===== Version 80: 現金コーナー（記録・把握用。残高計算には入れない） ===== */
+  nav button { font-size:11px; }
+  .cash-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .cash-stat { background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:12px; }
+  .cash-stat .cs-label { font-size:12px; color:var(--muted); font-weight:700; }
+  .cash-stat .cs-amt { font-size:24px; font-weight:800; margin-top:4px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .cash-stat .cs-sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .cash-stat.wide { grid-column:1 / -1; }
+  body.masked .cs-amt { filter:blur(8px); }
 </style>
 </head>
 <body>
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 79</div>
+  <div class="ver-cursive" id="verTop">Version 80</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -450,6 +460,7 @@
       <button data-goto="sch"><div class="q-label">奨学金 残高 <span class="arrow">›</span></div><div class="q-amt" id="qSch">—</div><div class="q-sub" id="qSchSub"></div></button>
       <button data-goto="fixed"><div class="q-label">固定費（月額） <span class="arrow">›</span></div><div class="q-amt" id="qFixed">—</div><div class="q-sub" id="qFixedSub"></div></button>
       <button data-goto="bank"><div class="q-label">定期収入（月額） <span class="arrow">›</span></div><div class="q-amt" id="qIncome">—</div><div class="q-sub" id="qIncomeSub"></div></button>
+      <button data-goto="cash" class="wide"><div class="q-label">現金で使った分（今月） <span class="arrow">›</span></div><div class="q-amt" id="qCash">—</div><div class="q-sub" id="qCashSub"></div></button>
     </div>
     <div class="card">
       <h2>今月の支出バランス</h2>
@@ -474,7 +485,7 @@
       <button class="primary" id="btnImportText">貼り付けたJSONを取り込む</button>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 79</p>
+      <p class="note" id="appVer">アプリ版 Version 80</p>
     </div>
     </div></div>
   </section>
@@ -654,6 +665,56 @@
     </div>
   </section>
 
+  <!-- ===== 現金 ===== -->
+  <section id="tab-cash" class="tab">
+    <div class="card">
+      <h2>現金で使った分</h2>
+      <div class="cash-grid">
+        <div class="cash-stat"><div class="cs-label">今日</div><div class="cs-amt num" id="cashToday">—</div><div class="cs-sub" id="cashTodaySub"></div></div>
+        <div class="cash-stat"><div class="cs-label">今月</div><div class="cs-amt num" id="cashMonth">—</div><div class="cs-sub" id="cashMonthSub"></div></div>
+        <div class="cash-stat"><div class="cs-label">直近7日</div><div class="cs-amt num" id="cashWeek">—</div><div class="cs-sub" id="cashWeekSub"></div></div>
+        <div class="cash-stat"><div class="cs-label">全期間</div><div class="cs-amt num" id="cashAll">—</div><div class="cs-sub" id="cashAllSub"></div></div>
+      </div>
+      <p class="note">現金は、すでに口座から出たお金として記録・把握だけに使います。「結果的に残るお金」や口座残高からは二重に引きません。残高を合わせたいときは、口座預金タブで残高そのものを直してください。</p>
+    </div>
+    <div class="card">
+      <h2 id="cashFormTitle">現金を記録</h2>
+      <label>金額（円）</label>
+      <input type="number" id="cashAmount" inputmode="numeric" placeholder="例：1500">
+      <div class="quick-amt" id="cashQuickAmts">
+        <button type="button" data-cashamt="500">¥500</button>
+        <button type="button" data-cashamt="1000">¥1,000</button>
+        <button type="button" data-cashamt="2000">¥2,000</button>
+        <button type="button" data-cashamt="3000">¥3,000</button>
+        <button type="button" data-cashamt="5000">¥5,000</button>
+        <button type="button" data-cashamt="10000">¥10,000</button>
+      </div>
+      <label>メモ（任意）</label>
+      <input type="text" id="cashMemo" placeholder="例：昼ごはん"><div class="preset-row"><button type="button" class="preset" data-preset-for="cashMemo" data-preset="食事">食事</button><button type="button" class="preset" data-preset-for="cashMemo" data-preset="交通">交通</button><button type="button" class="preset" data-preset-for="cashMemo" data-preset="お土産">お土産</button><button type="button" class="preset" data-preset-for="cashMemo" data-preset="入場料">入場料</button><button type="button" class="preset" data-preset-for="cashMemo" data-preset="買い物">買い物</button><button type="button" class="preset" data-preset-for="cashMemo" data-preset="その他">その他</button></div>
+      <label>日付</label>
+      <input type="date" id="cashDate">
+      <button class="primary" id="cashSave">記録する</button>
+      <button class="ghost" id="cashCancel" style="display:none">編集をやめる</button>
+      <p class="note" id="cashMsg">金額を入れて「記録する」だけ。メモは空でも大丈夫です。</p>
+    </div>
+    <div class="card">
+      <h2>期間の合計（旅行中など）</h2>
+      <div class="form-row">
+        <div><label>開始日</label><input type="date" id="cashFrom"></div>
+        <div><label>終了日</label><input type="date" id="cashTo"></div>
+      </div>
+      <div class="total-banner" style="margin-top:12px">
+        <div><div class="t-label">この期間の現金合計</div><div class="t-sub" id="cashRangeSub"></div></div>
+        <div class="t-amt num" id="cashRangeTotal">—</div>
+      </div>
+      <p class="note">旅行の初日を開始日にしておくと、旅行中に使った現金がそのまま合計で見えます。期間は保存されます。</p>
+    </div>
+    <div class="card">
+      <h2>現金の記録</h2>
+      <div id="cashList"></div>
+    </div>
+  </section>
+
   <!-- ===== NISA ===== -->
   <section id="tab-nisa" class="tab">
     <div class="card">
@@ -785,6 +846,7 @@
     <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>ホーム</button>
     <button data-tab="bank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20.5h18"/></svg>口座預金</button>
     <button data-tab="credit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>クレジット</button>
+    <button data-tab="cash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5h.01M18 14.5h.01"/></svg>現金</button>
     <button data-tab="nisa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M4 16.5 9 11l3.5 3L19 6.5"/><path d="M14.5 6.5H19V11"/></svg>NISA</button>
     <button data-tab="sch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.5 8.5 12 13l9.5-4.5z"/><path d="M6 10.8V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.2"/></svg>奨学金</button>
     <button data-tab="fixed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>固定費</button>
@@ -825,6 +887,7 @@ function sampleData() {
       { id: uid(), name: 'ネット銀行', balance: 54000 }
     ],
     bills: [],
+    cash: [],
     meta: { balanceConfirmedAt: todayStr(), cardSyncedAt: todayStr() },
     incomes: [
       { id: uid(), name: '給与', amount: 260000, day: 25, accountId: '' }
@@ -873,6 +936,11 @@ function normalizeState() {
     S.sharesMigrated = true;
   }
   if (!Array.isArray(S.receivables)) S.receivables = [];
+  if (!Array.isArray(S.cash)) S.cash = [];
+  S.cash = S.cash.filter(function(x) { return x && num(x.amount) > 0; }).map(function(x) {
+    return { id: x.id || uid(), date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x.date : todayStr(), memo: x.memo || '', amount: num(x.amount) };
+  });
+  if (!S.cashRange || typeof S.cashRange !== 'object') S.cashRange = {};
   if (!S.meta || typeof S.meta !== 'object') S.meta = {};
   if (!Array.isArray(S.bills)) S.bills = []; if (!Array.isArray(S.shares)) S.shares = []; if (!Array.isArray(S.incomes)) S.incomes = []; if (typeof S.reserve !== 'number') S.reserve = 0;
   if (typeof S.dailyBudget !== 'number') S.dailyBudget = 0;
@@ -2057,6 +2125,7 @@ function resetCardForm() {
   editCardId = null;
   $('cardName').value = ''; $('cardMemo').value = ''; $('cardAmount').value = '';
   $('cardDate').value = todayStr();
+  $('cashDate').value = todayStr();
 $('cardDate').addEventListener('change', function() {
   var p = (this.value || todayStr()).split('-').map(Number);
   var nx = new Date(p[0], p[1], 1);
@@ -2096,6 +2165,111 @@ function recordNisaHistory(){
   if(last && last.date===today){ if(last.total!==tot||last.principal!==pri){ last.total=tot; last.principal=pri; save(); } }
   else { S.nisaHistory.push({date:today,total:tot,principal:pri}); if(S.nisaHistory.length>400) S.nisaHistory=S.nisaHistory.slice(-400); save(); }
 }
+
+/* ===== 現金（Version 80） =====
+   現金支出は既に口座から出たお金の記録・把握用。spendable / bankTotal 等の
+   残高計算には一切入れない（二重計上防止）。 */
+var editCashId = null;
+function cashEntries() { return Array.isArray(S.cash) ? S.cash : []; }
+function cashSum(from, to) {
+  return cashEntries().filter(function(x) { return (!from || x.date >= from) && (!to || x.date <= to); })
+    .reduce(function(a, x) { return a + num(x.amount); }, 0);
+}
+function cashCount(from, to) {
+  return cashEntries().filter(function(x) { return (!from || x.date >= from) && (!to || x.date <= to); }).length;
+}
+function cashMonthTotal() { var ym = ymOf(new Date()); return cashSum(ym + '-01', ym + '-31'); }
+function resetCashForm() {
+  editCashId = null;
+  $('cashAmount').value = ''; $('cashMemo').value = ''; $('cashDate').value = todayStr();
+  $('cashFormTitle').textContent = '現金を記録'; $('cashSave').textContent = '記録する';
+  $('cashCancel').style.display = 'none';
+}
+function renderCash() {
+  var today = todayStr(), ym = ymOf(new Date());
+  var weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6);
+  var weekFrom = ymOf(weekAgo) + '-' + pad(weekAgo.getDate());
+  $('cashToday').textContent = yen(cashSum(today, today));
+  $('cashTodaySub').textContent = cashCount(today, today) + '件';
+  $('cashMonth').textContent = yen(cashMonthTotal());
+  $('cashMonthSub').textContent = cashCount(ym + '-01', ym + '-31') + '件';
+  $('cashWeek').textContent = yen(cashSum(weekFrom, today));
+  $('cashWeekSub').textContent = dateLabel(weekFrom) + '〜今日 ／ ' + cashCount(weekFrom, today) + '件';
+  $('cashAll').textContent = yen(cashSum('', ''));
+  $('cashAllSub').textContent = cashCount('', '') + '件';
+  if (!$('cashDate').value) $('cashDate').value = today;
+  if (!S.cashRange || typeof S.cashRange !== 'object') S.cashRange = {};
+  if (!$('cashFrom').value) $('cashFrom').value = S.cashRange.from || today;
+  if (!$('cashTo').value) $('cashTo').value = S.cashRange.to || today;
+  var from = $('cashFrom').value, to = $('cashTo').value;
+  var lo = from && to && from > to ? to : from, hi = from && to && from > to ? from : to;
+  $('cashRangeTotal').textContent = yen(cashSum(lo, hi));
+  $('cashRangeSub').textContent = (lo ? dateLabel(lo) : '最初') + '〜' + (hi ? dateLabel(hi) : '最後') + ' ／ ' + cashCount(lo, hi) + '件';
+  var q = $('qCash'); if (q) q.textContent = yen(cashMonthTotal());
+  var qs = $('qCashSub'); if (qs) qs.textContent = '今日 ' + yen(cashSum(today, today)) + ' ／ 記録・把握用';
+  var list = $('cashList'); list.innerHTML = '';
+  var sorted = cashEntries().slice().sort(function(a, b) {
+    return a.date === b.date ? (a.id < b.id ? 1 : -1) : (a.date < b.date ? 1 : -1);
+  });
+  if (!sorted.length) { list.innerHTML = '<div class="empty">まだ現金の記録はありません。上のフォームから記録してね。</div>'; return; }
+  var lastDate = '';
+  sorted.forEach(function(x) {
+    if (x.date !== lastDate) {
+      lastDate = x.date;
+      var head = document.createElement('p'); head.className = 'note';
+      head.style.cssText = 'font-weight:700;margin:12px 0 4px';
+      head.textContent = dateLabel(x.date) + '　小計 ' + yen(cashSum(x.date, x.date));
+      list.appendChild(head);
+    }
+    var row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = '<div class="grow"><div class="name">' + esc(x.memo || '現金') + '</div><div class="meta">' + dateLabel(x.date) + ' ／ 現金</div></div><div class="amt num">' + yen(x.amount) + '</div>';
+    var bc = document.createElement('div'); bc.className = 'btn-col';
+    var be = document.createElement('button'); be.className = 'small'; be.textContent = '編集';
+    be.addEventListener('click', function() {
+      editCashId = x.id;
+      $('cashAmount').value = x.amount; $('cashMemo').value = x.memo || ''; $('cashDate').value = x.date;
+      $('cashFormTitle').textContent = '現金の記録を編集'; $('cashSave').textContent = '更新する';
+      $('cashCancel').style.display = '';
+      $('cashAmount').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    bc.appendChild(be);
+    var bd = document.createElement('button'); bd.className = 'small danger'; bd.textContent = '削除';
+    bd.addEventListener('click', function() {
+      if (!confirm('この現金の記録を削除しますか？')) return;
+      S.cash = cashEntries().filter(function(y) { return y.id !== x.id; });
+      if (editCashId === x.id) resetCashForm();
+      save(); renderAll();
+    });
+    bc.appendChild(bd); row.appendChild(bc); list.appendChild(row);
+  });
+}
+document.querySelectorAll('[data-cashamt]').forEach(function(b) {
+  b.addEventListener('click', function() {
+    $('cashAmount').value = b.dataset.cashamt;
+    $('cashMemo').focus();
+  });
+});
+$('cashSave').addEventListener('click', function() {
+  var amount = num($('cashAmount').value);
+  if (amount <= 0) { alert('金額を入力してください'); return; }
+  var rec = { date: $('cashDate').value || todayStr(), memo: $('cashMemo').value.trim(), amount: amount };
+  if (editCashId) {
+    cashEntries().forEach(function(x) { if (x.id === editCashId) Object.assign(x, rec); });
+  } else {
+    rec.id = uid(); if (!Array.isArray(S.cash)) S.cash = []; S.cash.push(rec);
+  }
+  resetCashForm(); save(); renderAll();
+  $('cashMsg').textContent = (rec.memo || '現金') + ' ' + yen(rec.amount) + ' を記録しました。今月の現金合計は ' + yen(cashMonthTotal()) + ' です。';
+});
+$('cashCancel').addEventListener('click', resetCashForm);
+['cashFrom', 'cashTo'].forEach(function(id) {
+  $(id).addEventListener('change', function() {
+    if (!S.cashRange || typeof S.cashRange !== 'object') S.cashRange = {};
+    S.cashRange.from = $('cashFrom').value; S.cashRange.to = $('cashTo').value;
+    save(); renderCash();
+  });
+});
+
 function renderNisaCharts(){
   var tot=nisaTotal(), pri=nisaPrincipal(), pie=$('nisaPie'), line=$('nisaLine');
   if(!S.nisa.length||tot<=0){ pie.innerHTML='<div class="empty">銘柄がありません。</div>'; line.innerHTML='<div class="empty">データがありません。</div>'; return; }
@@ -2465,6 +2639,14 @@ function importDataText(text) {
         alert('クレカ情報を更新しました');
         return;
       }
+      /* 現金だけのJSON（{"cash":[...]}）は現金部分だけを置き換える */
+      if (d && Array.isArray(d.cash) && !Array.isArray(d.accounts)) {
+        if (!confirm('現金の記録だけを読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
+        S.cash = d.cash; if (d.cashRange && typeof d.cashRange === 'object') S.cashRange = d.cashRange;
+        normalizeState(); save(); renderAll();
+        alert('現金の記録を取り込みました');
+        return;
+      }
       /* 部分JSON（固定費・収入など）は、その項目だけを置き換える */
       if (d && !Array.isArray(d.accounts) && (Array.isArray(d.fixed) || Array.isArray(d.incomes) || Array.isArray(d.shares))) {
         if (!confirm('固定費・収入を読み込んだ内容で置き換えますか？他のデータはそのままです。')) return;
@@ -2483,7 +2665,10 @@ function importDataText(text) {
       }
       if (!d || !Array.isArray(d.accounts) || !Array.isArray(d.cards) || !Array.isArray(d.nisa) || !Array.isArray(d.sch) || !Array.isArray(d.fixed)) throw new Error('形式が違います');
       if (!confirm('現在のデータを読み込んだ内容で置き換えますか？')) return;
-      S = d; normalizeState(); save(); applyIncomes(); resetBankForm(); resetIncomeForm(); resetCardForm(); resetNisaForm(); resetFixedForm(); renderAll();
+      var keepCash = Array.isArray(d.cash) ? null : cashEntries();
+      var keepCashRange = d.cashRange ? null : S.cashRange;
+      S = d; if (keepCash) S.cash = keepCash; if (keepCashRange) S.cashRange = keepCashRange;
+      normalizeState(); save(); applyIncomes(); resetBankForm(); resetIncomeForm(); resetCardForm(); resetCashForm(); resetNisaForm(); resetFixedForm(); renderAll();
       alert('復元しました');
     } catch (e) { alert('読み込めませんでした：' + e.message); }
 }
@@ -2503,11 +2688,11 @@ $('importFile').addEventListener('change', function() {
 $('btnReset').addEventListener('click', function() {
   if (!confirm('サンプルデータに戻しますか？現在のデータは消えます。')) return;
   S = sampleData(); save();
-  resetBankForm(); resetIncomeForm(); resetCardForm(); resetNisaForm(); resetFixedForm(); renderAll();
+  resetBankForm(); resetIncomeForm(); resetCardForm(); resetCashForm(); resetNisaForm(); resetFixedForm(); renderAll();
 });
 
 /* ===== 起動 ===== */
-function renderAll() { renderHome(); renderBank(); renderIncome(); renderCredit(); renderNisa(); renderSch(); renderFixed(); }
+function renderAll() { renderHome(); renderBank(); renderIncome(); renderCredit(); renderCash(); renderNisa(); renderSch(); renderFixed(); }
 load();
 migrateFromV3();
 renderQeCats();
