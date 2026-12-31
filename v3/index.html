@@ -478,7 +478,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 83</div>
+  <div class="ver-cursive" id="verTop">Version 84</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -550,7 +550,7 @@
       <div class="import-result" id="importResult"></div>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 83</p>
+      <p class="note" id="appVer">アプリ版 Version 84</p>
     </div>
     </div></div>
   </section>
@@ -1616,6 +1616,12 @@ function balanceStaleReasons() {
     var schDate = latestMonthlyDate(num(S.scholar.day) || 27, now);
     if (schDate && schDate > conf) reasons.push((schDate.getMonth() + 1) + '/' + schDate.getDate() + 'の奨学金引き落とし日を過ぎています');
   }
+  /* Version 84: 月末家賃など口座固定費の日を跨いだら鮮度警告に出す（今回の月末ジャンプ対策） */
+  (S.fixed || []).forEach(function(x) {
+    if (x.pay === 'card') return;
+    var fd = latestMonthlyDate(num(x.day), now);
+    if (fd && fd > conf) reasons.push((fd.getMonth() + 1) + '/' + fd.getDate() + 'の' + x.name + '引き落とし日を過ぎています');
+  });
   return reasons;
 }
 /* 前回開いた時のスナップショット（本体データとは別キー） */
@@ -1660,6 +1666,36 @@ function deltaLine() {
   var top = reasons.slice(0, 2).map(function(r) { return r.label + ' ' + signedYen(r.amt); });
   return head + (top.length ? '（主な理由：' + top.join('、') + '）' : '');
 }
+
+/* Version 84: 残高確認日を今日にすると、今日予定の引き落とし（月末家賃など）は
+   「残高に反映済み」として計算から外れる。反映前だと主役がその分跳ね上がるため、
+   今日の予定支払いがある時は反映済みか確認し、未反映なら確認日を昨日にして
+   今日分を引き続ける（残高を再確認するまで消えない）。 */
+function todayScheduledPayments() {
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  var out = [];
+  (S.fixed || []).forEach(function(x) {
+    if (x.pay === 'card') return;
+    var d = dateOfDay(now.getFullYear(), now.getMonth(), num(x.day));
+    if (d.getTime() === now.getTime()) out.push({ name: x.name, amount: num(x.amount) });
+  });
+  if (schMonthly() > 0) {
+    var sd = dateOfDay(now.getFullYear(), now.getMonth(), num(S.scholar.day) || 27);
+    if (sd.getTime() === now.getTime() && !(S.scholar.lastApplied && S.scholar.lastApplied === ymOf(sd)))
+      out.push({ name: '奨学金返済', amount: schMonthly() });
+  }
+  return out;
+}
+function balanceConfirmDateStr() {
+  var today = todayStr();
+  var todays = todayScheduledPayments();
+  if (!todays.length) return today;
+  var list = todays.map(function(x) { return x.name + ' ' + yen(x.amount); }).join('、');
+  var reflected = confirm('今日は ' + list + ' の引き落とし予定日です。\n確認した残高に、この引き落としはもう反映されていますか？\n\nOK＝反映済み（計算から外します）\nキャンセル＝まだ反映されていない（引き落とし分として引き続けます）');
+  if (reflected) return today;
+  var y = new Date(); y.setDate(y.getDate() - 1);
+  return dateStrOf(y);
+}
 function heroExtraHtml() {
   var m = meta();
   var lines = [];
@@ -1667,12 +1703,16 @@ function heroExtraHtml() {
   lines.push('返してもらったら残るお金 ' + yen(spendable() + rec) + '（返してもらう分 ' + yen(rec) + '）');
   lines.push(deltaLine());
   var stale = balanceStaleReasons();
-  var fresh = '口座残高：' + mdLabel(m.balanceConfirmedAt) + '確認 ／ 明細データ：' + mdLabel(m.cardImportedAt || m.cardSyncedAt) + '更新';
+  var cardAt84 = m.cardImportedAt || m.cardSyncedAt;
+  var fresh = '口座残高：' + daysAgoLabel(m.balanceConfirmedAt) + '確認 ／ 明細データ：' + daysAgoLabel(cardAt84) + '更新';
+  lines.push(fresh);
   if (stale.length) {
-    lines.push(fresh);
-    lines.push('<span class="warn">' + esc(stale[0]) + '。残高を確認してね</span><button type="button" id="btnBalanceChecked">確認した</button>');
-  } else {
-    lines.push(fresh);
+    lines.push('<span class="warn">' + esc(stale[0]) + '。残高を再確認すると正確になります</span><button type="button" id="btnBalanceChecked">確認した</button>');
+  }
+  /* Version 84: カード明細が古いと新規反映分を知らずに過大表示になるため警告 */
+  var cardDate84 = parseDateStr(cardAt84);
+  if (!cardDate84 || Math.round((new Date().setHours(0,0,0,0) - cardDate84) / 86400000) >= 2) {
+    lines.push('<span class="warn">明細データが古い可能性があります。新しい利用分が反映されると使えるお金は減ります</span>');
   }
   return lines.join('<br>');
 }
@@ -1722,7 +1762,7 @@ function renderHero() {
   var bc = $('btnBalanceChecked');
   if (bc) bc.addEventListener('click', function(e) {
     e.stopPropagation();
-    meta().balanceConfirmedAt = todayStr();
+    meta().balanceConfirmedAt = balanceConfirmDateStr();
     reconcileBalanceAnchor();
     save(); renderAll();
   });
@@ -1872,6 +1912,15 @@ function renderHome() {
       ' <span class="proof-eq">＝ あといくら使っていいか ' + yen(c.value) + '</span></div>';
     html += '<p class="proof-note">今すぐ使える現金ではなく、' + horizon83 +
       'までの入金と支払いを全部数えたうえで残る見込みです。残高確認日より後で過ぎた未反映分も含みます。</p>';
+    /* Version 84: 前回表示からの変化と、過ぎた未反映分の小計を明示 */
+    html += '<p class="proof-note">' + esc(deltaLine()) + '</p>';
+    (function() {
+      var past84 = c.items.filter(function(e) { return e.past; });
+      if (!past84.length) return;
+      var pastSum84 = past84.reduce(function(a, e) { return a + e.amount; }, 0);
+      html += '<p class="proof-note">うち、残高確認日より後で過ぎた未反映分 ' + past84.length + '件（' +
+        signedYen(pastSum84) + '）を数えています。残高を再確認すると、この分は残高側に移ります。</p>';
+    })();
     function chip83(status) {
       if (!status) return '';
       var cls = /^(確定|予定)/.test(status) ? ' fixed' : (/^見込み/.test(status) ? ' estimate' : '');
@@ -2105,7 +2154,7 @@ $('bankSave').addEventListener('click', function() {
   } else {
     S.accounts.push({ id: uid(), name: name, balance: bal });
   }
-  meta().balanceConfirmedAt = todayStr();
+  meta().balanceConfirmedAt = balanceConfirmDateStr();
   reconcileBalanceAnchor();
   resetBankForm(); save(); renderAll();
 });
