@@ -472,13 +472,32 @@
   .proof-result .item .name { font-size:16px; }
   .proof-result .item .amt { font-size:19px; }
   body.masked .toast { filter:blur(8px); }
+
+  /* Version 85: ホームで検算できる3行＋出る内訳（表示だけ。計算定義は不変） */
+  .ledger { padding:16px 18px 10px; }
+  .ledger h2 { margin-bottom:10px; }
+  .ledger-row { display:flex; align-items:baseline; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .ledger-row .l-label { flex:1; min-width:0; font-size:15px; font-weight:700; line-height:1.5; overflow-wrap:anywhere; }
+  .ledger-row .l-sub { display:block; font-size:12px; font-weight:400; color:var(--muted); }
+  .ledger-row .l-amt { font-size:19px; font-weight:800; white-space:nowrap; }
+  .ledger-row.total { border-bottom:none; border-top:2px solid var(--gold); margin-top:2px; }
+  .ledger-row.total .l-amt { font-size:24px; }
+  .ledger-warn { background:var(--amber-bg); border:1px solid var(--amber-line); color:var(--amber-text);
+    border-radius:10px; padding:10px 12px; margin:10px 0 4px; font-size:14px; font-weight:700; line-height:1.6; overflow-wrap:anywhere; }
+  .ledger-out-head { font-size:13px; font-weight:800; color:var(--muted); letter-spacing:.06em; margin:14px 0 2px; }
+  button.ledger-out { display:flex; width:100%; align-items:baseline; gap:10px; background:none; border:none;
+    border-bottom:1px solid var(--line); padding:11px 0; font-family:inherit; text-align:left; cursor:pointer; min-height:44px; }
+  button.ledger-out .l-label { flex:1; min-width:0; font-size:15px; line-height:1.5; overflow-wrap:anywhere; }
+  button.ledger-out .l-amt { font-size:16px; font-weight:800; white-space:nowrap; }
+  button.ledger-out .l-arrow { color:var(--muted); }
+  body.masked .ledger { filter:blur(8px); }
 </style>
 </head>
 <body>
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 84</div>
+  <div class="ver-cursive" id="verTop">Version 85</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -495,6 +514,7 @@
       <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで数字の裏付けを見る ›</span></div>
     </div>
     </div>
+    <div class="card ledger" id="homeLedger"></div>
     <div class="home-actions">
       <button type="button" class="act-record" id="homeRecordBtn">＋ 記録する</button>
       <button type="button" class="act-import" id="homeImportBtn">データ取り込み</button>
@@ -550,7 +570,7 @@
       <div class="import-result" id="importResult"></div>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 84</p>
+      <p class="note" id="appVer">アプリ版 Version 85</p>
     </div>
     </div></div>
   </section>
@@ -1616,7 +1636,7 @@ function balanceStaleReasons() {
     var schDate = latestMonthlyDate(num(S.scholar.day) || 27, now);
     if (schDate && schDate > conf) reasons.push((schDate.getMonth() + 1) + '/' + schDate.getDate() + 'の奨学金引き落とし日を過ぎています');
   }
-  /* Version 84: 月末家賃など口座固定費の日を跨いだら鮮度警告に出す（今回の月末ジャンプ対策） */
+  /* Version 85: 月末家賃など口座固定費の日を跨いだら鮮度警告に出す（今回の月末ジャンプ対策） */
   (S.fixed || []).forEach(function(x) {
     if (x.pay === 'card') return;
     var fd = latestMonthlyDate(num(x.day), now);
@@ -1667,7 +1687,7 @@ function deltaLine() {
   return head + (top.length ? '（主な理由：' + top.join('、') + '）' : '');
 }
 
-/* Version 84: 残高確認日を今日にすると、今日予定の引き落とし（月末家賃など）は
+/* Version 85: 残高確認日を今日にすると、今日予定の引き落とし（月末家賃など）は
    「残高に反映済み」として計算から外れる。反映前だと主役がその分跳ね上がるため、
    今日の予定支払いがある時は反映済みか確認し、未反映なら確認日を昨日にして
    今日分を引き続ける（残高を再確認するまで消えない）。 */
@@ -1709,7 +1729,7 @@ function heroExtraHtml() {
   if (stale.length) {
     lines.push('<span class="warn">' + esc(stale[0]) + '。残高を再確認すると正確になります</span><button type="button" id="btnBalanceChecked">確認した</button>');
   }
-  /* Version 84: カード明細が古いと新規反映分を知らずに過大表示になるため警告 */
+  /* Version 85: カード明細が古いと新規反映分を知らずに過大表示になるため警告 */
   var cardDate84 = parseDateStr(cardAt84);
   if (!cardDate84 || Math.round((new Date().setHours(0,0,0,0) - cardDate84) / 86400000) >= 2) {
     lines.push('<span class="warn">明細データが古い可能性があります。新しい利用分が反映されると使えるお金は減ります</span>');
@@ -1890,8 +1910,66 @@ function cardDebitTotal(ym) {
   });
   return t;
 }
+
+/* Version 85: ホームで検算できる表示。spendableCalc の結果をそのまま使う（計算定義は不変）。
+   残高＋入る－出る＝使っていい額。出る内訳は大きい順、タップで裏付け詳細へ。 */
+function unreflectedPayments(c) {
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  return c.items.filter(function(e) {
+    return e.amount < 0 && (e.actualDate || e.date) <= now;
+  });
+}
+function homeLedgerHtml() {
+  var c = spendableCalc();
+  var m = meta();
+  var horizonLabel = (c.horizon.getMonth() + 1) + '月末';
+  var unref = unreflectedPayments(c);
+  var unrefText = unref.length
+    ? '（' + unref.map(function(e) { return e.label + ' ' + yen(-e.amount); }).join('、') + 'はまだ引かれていない）'
+    : '';
+  var html = '<h2>検算（この3行で合うか確かめられます）</h2>';
+  html += '<div class="ledger-row"><div class="l-label">今の残高<span class="l-sub">' +
+    esc(daysAgoLabel(m.balanceConfirmedAt)) + 'に確認' + esc(unrefText) + '</span></div>' +
+    '<div class="l-amt num">' + yen(bankTotal()) + '</div></div>';
+  html += '<div class="ledger-row"><div class="l-label">' + horizonLabel + 'まで入る</div>' +
+    '<div class="l-amt num">＋' + yen(c.inTotal) + '</div></div>';
+  html += '<div class="ledger-row"><div class="l-label">' + horizonLabel + 'まで出る</div>' +
+    '<div class="l-amt num">－' + yen(c.out) + '</div></div>';
+  html += '<div class="ledger-row total"><div class="l-label">だから使っていいのは</div>' +
+    '<div class="l-amt num">' + yen(c.value) + '</div></div>';
+  if (unref.length) {
+    html += '<div class="ledger-warn">⚠ ' + unref.map(function(e) {
+      return esc(e.label) + ' ' + yen(-e.amount);
+    }).join('、') + ' はまだ残高から引かれていません。上の「出る」に含めて引いています。引き落とし後に残高を再確認してください。</div>';
+  }
+  var byLabel = {};
+  c.items.filter(function(e) { return e.amount < 0; }).forEach(function(e) {
+    if (!byLabel[e.label]) byLabel[e.label] = { label: e.label, amount: 0, count: 0 };
+    byLabel[e.label].amount += -e.amount;
+    byLabel[e.label].count++;
+  });
+  var outs = Object.keys(byLabel).map(function(k) { return byLabel[k]; })
+    .sort(function(a, b) { return b.amount - a.amount; });
+  html += '<div class="ledger-out-head">出る内訳（大きい順・タップで明細）</div>';
+  if (!outs.length) html += '<p class="proof-note">' + horizonLabel + 'までの支払いはありません</p>';
+  outs.forEach(function(o) {
+    html += '<button type="button" class="ledger-out" data-ledger-out="1"><span class="l-label">' +
+      esc(o.label) + (o.count > 1 ? '（' + o.count + '回分）' : '') + '</span>' +
+      '<span class="l-amt num">－' + yen(o.amount) + '</span><span class="l-arrow">›</span></button>';
+  });
+  return html;
+}
+function renderHomeLedger() {
+  var el = $('homeLedger');
+  if (!el) return;
+  el.innerHTML = homeLedgerHtml();
+  el.querySelectorAll('[data-ledger-out]').forEach(function(b) {
+    b.addEventListener('click', function() { $('detailSheet').classList.add('on'); });
+  });
+}
 function renderHome() {
   renderHero();
+  renderHomeLedger();
   $('qBank').textContent = yen(bankTotal());
   $('qBankSub').textContent = S.accounts.length + '口座';
   (function() {
@@ -1912,7 +1990,7 @@ function renderHome() {
       ' <span class="proof-eq">＝ あといくら使っていいか ' + yen(c.value) + '</span></div>';
     html += '<p class="proof-note">今すぐ使える現金ではなく、' + horizon83 +
       'までの入金と支払いを全部数えたうえで残る見込みです。残高確認日より後で過ぎた未反映分も含みます。</p>';
-    /* Version 84: 前回表示からの変化と、過ぎた未反映分の小計を明示 */
+    /* Version 85: 前回表示からの変化と、過ぎた未反映分の小計を明示 */
     html += '<p class="proof-note">' + esc(deltaLine()) + '</p>';
     (function() {
       var past84 = c.items.filter(function(e) { return e.past; });
