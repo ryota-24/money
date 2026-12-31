@@ -453,6 +453,24 @@
   details.excluded { margin-top:12px; border-top:1px solid var(--line); }
   details.excluded summary { cursor:pointer; font-weight:700; font-size:14px; padding:11px 0; overflow-wrap:anywhere; }
   details.excluded .amt { color:var(--muted); }
+  /* Version 83: 数字の裏付け（表示だけ。計算・データ・既存挙動は不変） */
+  .proof-formula { background:var(--gold-tint); border:1px solid var(--gold); border-radius:12px;
+    padding:12px 14px; margin:0 0 6px; font-size:15px; font-weight:800; line-height:1.7; overflow-wrap:anywhere; }
+  .proof-formula .proof-eq { color:var(--gold-text); }
+  .proof-note { font-size:12px; color:var(--muted); line-height:1.6; margin:0 0 4px; overflow-wrap:anywhere; }
+  .proof-sec { margin-top:16px; }
+  .proof-head { display:flex; align-items:baseline; gap:10px; border-bottom:2px solid var(--gold);
+    padding-bottom:6px; }
+  .proof-head .proof-title { flex:1; min-width:0; font-size:15px; font-weight:800; overflow-wrap:anywhere; }
+  .proof-head .proof-subtotal { font-size:16px; font-weight:800; white-space:nowrap; }
+  .status-chip { display:inline-block; border:1px solid var(--line-strong); border-radius:99px;
+    padding:1px 8px; margin-left:6px; font-size:12px; font-weight:700; color:var(--muted);
+    vertical-align:1px; white-space:normal; overflow-wrap:anywhere; }
+  .status-chip.fixed { border-color:var(--gold); color:var(--gold-text); background:var(--gold-tint); }
+  .status-chip.estimate { border-color:var(--amber-line); color:var(--amber-text); background:var(--amber-bg); }
+  .proof-result { margin-top:16px; border-top:2px solid var(--gold); }
+  .proof-result .item .name { font-size:16px; }
+  .proof-result .item .amt { font-size:19px; }
   body.masked .toast { filter:blur(8px); }
 </style>
 </head>
@@ -460,7 +478,7 @@
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 82</div>
+  <div class="ver-cursive" id="verTop">Version 83</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -474,7 +492,7 @@
       <div class="net" id="hNet">—</div>
       <div class="formula" id="hFormula">—</div>
       <div class="hero-extra" id="hExtra"></div>
-      <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで内訳を見る ›</span></div>
+      <div class="hero-foot"><span class="hero-dots" id="hDots"></span><span class="hero-hint">タップで数字の裏付けを見る ›</span></div>
     </div>
     </div>
     <div class="home-actions">
@@ -484,7 +502,7 @@
     <div class="detail-sheet" id="detailSheet"><div class="detail-inner">
     <button class="detail-close" id="detailClose">閉じる</button>
     <div class="card">
-      <h2>「結果的に残るお金」の内訳</h2>
+      <h2>「あといくら使っていいか」の裏付け</h2>
       <div id="calcBreakdown"></div>
     </div>
     <div class="card">
@@ -532,7 +550,7 @@
       <div class="import-result" id="importResult"></div>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 82</p>
+      <p class="note" id="appVer">アプリ版 Version 83</p>
     </div>
     </div></div>
   </section>
@@ -1305,12 +1323,14 @@ function cashEventsDetailed(days) {
     excludedMap[key].amount += amt;
     excludedMap[key].count++;
   }
-  function addEvent(date, amount, label) {
+  function addEvent(date, amount, label, meta83) {
     if (!date || date > end) return;
     if (anchor && date <= anchor) { exclude(label, amount, '残高確認日以前のため除外'); return; }
     if (!anchor && date < now) return;
     if (date < pastLimit) { exclude(label, amount, '92日より前のため対象外（残高確認が古い）'); return; }
-    ev.push({ date: date < now ? new Date(now) : date, actualDate: date, amount: amount, label: label, past: date < now });
+    ev.push({ date: date < now ? new Date(now) : date, actualDate: date, amount: amount, label: label, past: date < now,
+      kind: (meta83 && meta83.kind) || (amount > 0 ? 'income' : 'payment'),
+      status: (meta83 && meta83.status) || '', detail: (meta83 && meta83.detail) || '' });
   }
   function monthOffsets() {
     var out = [];
@@ -1338,7 +1358,8 @@ function cashEventsDetailed(days) {
           exclude(x.name, x.amount, '残高に反映済みのため除外');
           return;
         }
-        addEvent(d, num(x.amount), x.name);
+        addEvent(d, num(x.amount), x.name, { kind: 'income',
+          status: x.freq === 'bonus' ? '見込み（ボーナス予定）' : '見込み（定期収入）' });
       });
   });
   S.fixed.forEach(function(x) {
@@ -1354,10 +1375,13 @@ function cashEventsDetailed(days) {
             bill.isPendingEstimate ? '見込み額に含まれるため除外' : '確定額／請求額に含まれるため除外');
           return;
         }
-        addEvent(d, -num(x.amount), x.name + '（カード）');
+        addEvent(d, -num(x.amount), x.name + '（カード固定費）', { kind: 'payment',
+          status: '見込み（カード固定費）', detail: '請求額に含まれていないため、別に数えています' });
       });
     } else {
-      monthlyDates(num(x.day), null).forEach(function(d) { addEvent(d, -num(x.amount), x.name); });
+      monthlyDates(num(x.day), null).forEach(function(d) {
+        addEvent(d, -num(x.amount), x.name, { kind: 'payment', status: '見込み（口座引き落とし）' });
+      });
     }
   });
   S.bills.forEach(function(b) {
@@ -1365,7 +1389,22 @@ function cashEventsDetailed(days) {
     var label = b.card + ' ' + (b.isPendingEstimate ? 'カード見込み額（未確定）'
       : (b.cardStateCover ? 'カード確定額' : 'カード請求額'));
     if (b.paid) { exclude(label, b.amount, '支払い済みのため除外'); return; }
-    if (d) addEvent(d, -num(b.amount), label);
+    if (d) {
+      var cs83 = (S.cardState && typeof S.cardState === 'object') ? S.cardState : null;
+      var st83, dt83;
+      if (b.isPendingEstimate) {
+        st83 = '見込み（明細反映済み分）';
+        dt83 = (cs83 && cs83.pending && isValidDateStr(cs83.pending.asOfDate) &&
+          cs83.pending.debitDate && cs83.pending.debitDate.slice(0, 7) === b.debit)
+          ? '明細は' + mdLabel(cs83.pending.asOfDate) + '時点まで反映済み。それより後の利用分は下に別で数えています'
+          : 'まだ確定していない見込み額です';
+      } else if (b.cardStateCover) {
+        st83 = '確定（カード確定額）'; dt83 = '明細で確定した金額です';
+      } else {
+        st83 = '確定（カード請求額）'; dt83 = '入力済みの請求額です';
+      }
+      addEvent(d, -num(b.amount), label, { kind: 'payment', status: st83, detail: dt83 });
+    }
   });
   (Array.isArray(S.shares) ? S.shares : []).forEach(function(x) {
     if (x.inBill) { exclude('割り勘 ' + (x.memo || x.who || ''), x.amount, '請求額に含まれるため除外'); return; }
@@ -1376,7 +1415,8 @@ function cashEventsDetailed(days) {
     }
     if (debit) {
       var p = debit.split('-').map(Number);
-      addEvent(cardDebitDate(p[0], p[1] - 1), -num(x.amount), '割り勘 ' + (x.memo || x.who || ''));
+      addEvent(cardDebitDate(p[0], p[1] - 1), -num(x.amount), '割り勘 ' + (x.memo || x.who || ''),
+        { kind: 'payment', status: '見込み（割り勘）', detail: '請求額に含まれていないため、別に数えています' });
     }
   });
   var grouped = {};
@@ -1387,11 +1427,14 @@ function cashEventsDetailed(days) {
     if (!p[0] || !p[1]) return;
     var d = cardDebitDate(p[0], p[1] - 1);
     var key = x.card + '|' + x.debit;
-    if (!grouped[key]) grouped[key] = { date: d, amount: 0, label: x.card + ' 利用分' };
+    if (!grouped[key]) grouped[key] = { date: d, amount: 0, label: x.card + ' 利用分', count: 0 };
     grouped[key].amount += num(x.amount);
+    grouped[key].count++;
   });
   Object.keys(grouped).forEach(function(key) {
-    addEvent(grouped[key].date, -grouped[key].amount, grouped[key].label);
+    addEvent(grouped[key].date, -grouped[key].amount, grouped[key].label, { kind: 'payment',
+      status: '明細入力済み（請求額に未反映）',
+      detail: grouped[key].count + '件の利用分をまとめています。請求額に入ったら二重に数えません' });
   });
   if (schMonthly() > 0) {
     monthlyDates(num(S.scholar.day), null).forEach(function(d) {
@@ -1400,7 +1443,8 @@ function cashEventsDetailed(days) {
         exclude('奨学金返済', schMonthly(), '残高に反映済みのため除外');
         return;
       }
-      addEvent(d, -schMonthly(), '奨学金返済');
+      addEvent(d, -schMonthly(), '奨学金返済', { kind: 'payment',
+        status: '予定（金額確定）', detail: '毎月の返済額です' });
     });
   }
   var recOpen = receivablesTotal();
@@ -1815,22 +1859,58 @@ function renderHome() {
     var m82 = meta();
     var cardAt82 = m82.cardImportedAt || m82.cardSyncedAt;
     var now82 = new Date();
+    /* Version 83: 数字の裏付け（表示だけ。計算式・金額・対象期間は従来どおり） */
+    var horizon83 = (c.horizon.getMonth() + 1) + '月' + c.horizon.getDate() + '日';
     var html = '<div class="fresh-badges">' +
       '<span class="fresh-badge">残高確認日：' + esc(daysAgoLabel(m82.balanceConfirmedAt)) + '</span>' +
       '<span class="fresh-badge">カードJSON反映日：' + esc(daysAgoLabel(cardAt82)) + '</span>' +
       '<span class="fresh-badge">計算対象期間：' + (now82.getMonth() + 1) + '/' + now82.getDate() + '〜' +
         (c.horizon.getMonth() + 1) + '/' + c.horizon.getDate() + '（翌月末まで）</span></div>';
-    html += '<div class="item"><div class="grow"><div class="name">口座残高</div></div><div class="amt num">' + yen(bankTotal()) + '</div></div>';
-    c.items.forEach(function(e) {
-      var d82 = e.actualDate || e.date;
-      html += '<div class="item"><div class="grow"><div class="name">' + (d82.getMonth() + 1) + '/' + d82.getDate() + ' ' + esc(e.label) +
-        (e.past ? '<div class="meta">過ぎた分（残高に未反映として数えています）</div>' : '') + '</div></div>' +
-        '<div class="amt num" style="color:' + (e.amount > 0 ? 'var(--pos)' : 'var(--neg)') + '">' + (e.amount > 0 ? '＋' : '－') + yen(Math.abs(e.amount)) + '</div></div>';
-    });
-    html += '<div class="item"><div class="grow"><div class="name"><b>' + (c.horizon.getMonth() + 1) + '月末に残る見込み（主役）</b></div></div><div class="amt num"><b>' + yen(c.value) + '</b></div></div>';
+    html += '<div class="proof-formula">口座残高 ' + yen(bankTotal()) +
+      ' ＋ ' + horizon83 + 'までの収入 ' + yen(c.inTotal) +
+      ' － ' + horizon83 + 'までの支払い ' + yen(c.out) +
+      ' <span class="proof-eq">＝ あといくら使っていいか ' + yen(c.value) + '</span></div>';
+    html += '<p class="proof-note">今すぐ使える現金ではなく、' + horizon83 +
+      'までの入金と支払いを全部数えたうえで残る見込みです。残高確認日より後で過ぎた未反映分も含みます。</p>';
+    function chip83(status) {
+      if (!status) return '';
+      var cls = /^(確定|予定)/.test(status) ? ' fixed' : (/^見込み/.test(status) ? ' estimate' : '');
+      return '<span class="status-chip' + cls + '">' + esc(status) + '</span>';
+    }
+    function row83(e) {
+      var d83 = e.actualDate || e.date;
+      var meta83 = [];
+      if (e.detail) meta83.push(e.detail);
+      if (e.past) meta83.push('過ぎた分（残高に未反映として数えています）');
+      return '<div class="item"><div class="grow"><div class="name">' +
+        (d83.getMonth() + 1) + '/' + d83.getDate() + ' ' + esc(e.label) + chip83(e.status) + '</div>' +
+        (meta83.length ? '<div class="meta">' + esc(meta83.join(' ／ ')) + '</div>' : '') +
+        '</div><div class="amt num">' + (e.amount > 0 ? '＋' : '－') + yen(Math.abs(e.amount)) + '</div></div>';
+    }
+    function sec83(title, subtotal, rows, emptyText, note) {
+      var h = '<div class="proof-sec"><div class="proof-head"><div class="proof-title">' + esc(title) +
+        '</div><div class="proof-subtotal num">' + subtotal + '</div></div>';
+      if (note) h += '<p class="proof-note">' + esc(note) + '</p>';
+      h += rows.length ? rows.map(row83).join('') : '<p class="proof-note">' + esc(emptyText) + '</p>';
+      return h + '</div>';
+    }
+    var inRows83 = c.items.filter(function(e) { return e.amount > 0; });
+    var outRows83 = c.items.filter(function(e) { return e.amount < 0; });
+    html += '<div class="item"><div class="grow"><div class="name">口座残高' + chip83('確定（確認済み残高）') + '</div>' +
+      '<div class="meta">' + esc(daysAgoLabel(m82.balanceConfirmedAt)) + 'に確認 ／ ' + S.accounts.length + '口座の合計</div></div>' +
+      '<div class="amt num">' + yen(bankTotal()) + '</div></div>';
+    html += sec83('＋ ' + horizon83 + 'までの収入', '＋' + yen(c.inTotal), inRows83,
+      'この期間に入る収入はありません', '');
+    html += sec83('－ ' + horizon83 + 'までの支払い', '－' + yen(c.out), outRows83,
+      'この期間の支払いはありません',
+      'カード分は' + daysAgoLabel(cardAt82) + '更新のデータが元です。確定額・明細反映済み見込み・未反映分を分けて表示しています。');
+    html += '<div class="proof-result"><div class="item"><div class="grow"><div class="name"><b>＝ ' +
+      horizon83 + 'に残る見込み（あといくら使っていいか）</b></div>' +
+      '<div class="meta">口座残高 ＋ 収入 ' + yen(c.inTotal) + ' － 支払い ' + yen(c.out) + '</div></div>' +
+      '<div class="amt num"><b>' + yen(c.value) + '</b></div></div>';
     html += '<div class="item"><div class="grow"><div class="name">一番きつい時点の残高見込み（比較用）</div>' +
-      '<div class="meta">' + (c.minDate.getMonth() + 1) + '/' + c.minDate.getDate() + '頃。主役は上の翌月末着地額です</div></div>' +
-      '<div class="amt num" style="color:' + (c.minBalance >= 0 ? 'var(--pos)' : 'var(--neg)') + '"><b>' + yen(c.minBalance) + '</b></div></div>';
+      '<div class="meta">' + (c.minDate.getMonth() + 1) + '/' + c.minDate.getDate() + '頃。主役は上の' + horizon83 + '着地額です</div></div>' +
+      '<div class="amt num"><b>' + yen(c.minBalance) + '</b></div></div>';
     /* 翌々月の給与日まで持つか */
     var salary = S.incomes.find(function(x) { return x.freq !== 'bonus' && /給与/.test(x.name); }) || S.incomes.find(function(x) { return x.freq !== 'bonus'; });
     if (salary) {
@@ -1839,13 +1919,19 @@ function renderHome() {
       var ev2 = cashEvents(150);
       var bal = bankTotal();
       ev2.forEach(function(e) { if (e.date < payDate) bal += e.amount; });
-      html += '<div class="item"><div class="grow"><div class="name">' + (payDate.getMonth() + 1) + '/' + payDate.getDate() + ' 給与の直前に残る見込み</div><div class="meta">' + (bal >= 0 ? '給与まで持つ' : '給与まで持たない') + '</div></div><div class="amt num" style="color:' + (bal >= 0 ? 'var(--pos)' : 'var(--neg)') + '"><b>' + yen(bal) + '</b></div></div>';
+      html += '<div class="item"><div class="grow"><div class="name">' + (payDate.getMonth() + 1) + '/' + payDate.getDate() + ' 給与の直前に残る見込み（比較用）</div><div class="meta">' + (bal >= 0 ? '給与まで持つ' : '給与まで持たない') + '</div></div><div class="amt num"><b>' + yen(bal) + '</b></div></div>';
     }
+    html += '</div>';
     if (c.excluded && c.excluded.length) {
-      html += '<details class="excluded"><summary>除外された項目（' + c.excluded.length + '種類）</summary>';
+      html += '<details class="excluded"><summary>入っていないもの（除外 ' + c.excluded.length + '種類）と理由</summary>' +
+        '<p class="proof-note">二重に数えないため、または使える現金ではないため、上の計算には入れていません。</p>';
       c.excluded.forEach(function(x) {
+        var reason83 = x.reason;
+        if (x.label === 'NISA評価額') reason83 = '投資のお金で、すぐ使える現金ではないため入れていません（積立の支払いだけを数えています）';
+        else if (x.label.indexOf('現金で使った分') === 0) reason83 = 'すでに口座から出たお金の記録で、引くと二重になるため入れていません';
+        else if (x.label.indexOf('返してもらう分（未精算）') === 0) reason83 = 'まだ返ってきていないため主役には入れず、参考表示にしています';
         html += '<div class="item"><div class="grow"><div class="name">' + esc(x.label) + '</div>' +
-          '<div class="meta">' + esc(x.reason) + (x.count > 1 ? ' ／ ' + x.count + '件分' : '') + '</div></div>' +
+          '<div class="meta">' + esc(reason83) + (x.count > 1 ? ' ／ ' + x.count + '件分' : '') + '</div></div>' +
           '<div class="amt num">' + yen(x.amount) + '</div></div>';
       });
       html += '</details>';
