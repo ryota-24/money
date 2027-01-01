@@ -97,8 +97,8 @@
   .item { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
   .item:first-of-type { border-top: none; }
   .item .grow { flex: 1; min-width: 0; }
-  .item .name { font-weight: 700; font-size: 14px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
-  .item .meta { font-size: 12px; color: var(--muted); margin-top: 1px; overflow-wrap: anywhere; line-height: 1.4; }
+  .item .name { font-weight: 700; font-size: 14px; white-space: normal; overflow-wrap: break-word; line-height: 1.35; }
+  .item .meta { font-size: 12px; color: var(--muted); margin-top: 1px; overflow-wrap: break-word; line-height: 1.4; }
   .item .amt { font-weight: 800; font-size: 15px; }
   .item.covered { opacity: 0.55; }
   .item.covered .amt { color: var(--muted); }
@@ -207,23 +207,23 @@
   .fresh-badges { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
   .fresh-badge { display:inline-block; max-width:100%; box-sizing:border-box; background:var(--gold-tint);
     border:1px solid var(--gold); border-radius:99px; padding:4px 10px; font-size:12px; font-weight:700;
-    line-height:1.4; overflow-wrap:anywhere; }
+    line-height:1.4; overflow-wrap:break-word; }
   details.excluded { margin-top:12px; border-top:1px solid var(--line); }
-  details.excluded summary { cursor:pointer; font-weight:700; font-size:14px; padding:11px 0; overflow-wrap:anywhere; }
+  details.excluded summary { cursor:pointer; font-weight:700; font-size:14px; padding:11px 0; overflow-wrap:break-word; }
   details.excluded .amt { color:var(--muted); }
   
   .proof-formula { background:var(--gold-tint); border:1px solid var(--gold); border-radius:12px;
-    padding:12px 14px; margin:0 0 6px; font-size:15px; font-weight:800; line-height:1.7; overflow-wrap:anywhere; }
+    padding:12px 14px; margin:0 0 6px; font-size:15px; font-weight:800; line-height:1.7; overflow-wrap:break-word; }
   .proof-formula .proof-eq { color:var(--gold-text); }
-  .proof-note { font-size:12px; color:var(--muted); line-height:1.6; margin:0 0 4px; overflow-wrap:anywhere; }
+  .proof-note { font-size:12px; color:var(--muted); line-height:1.6; margin:0 0 4px; overflow-wrap:break-word; }
   .proof-sec { margin-top:16px; }
   .proof-head { display:flex; align-items:baseline; gap:10px; border-bottom:2px solid var(--gold);
     padding-bottom:6px; }
-  .proof-head .proof-title { flex:1; min-width:0; font-size:15px; font-weight:800; overflow-wrap:anywhere; }
+  .proof-head .proof-title { flex:1; min-width:0; font-size:15px; font-weight:800; overflow-wrap:break-word; }
   .proof-head .proof-subtotal { font-size:16px; font-weight:800; white-space:nowrap; }
   .status-chip { display:inline-block; border:1px solid var(--line-strong); border-radius:99px;
     padding:1px 8px; margin-left:6px; font-size:12px; font-weight:700; color:var(--muted);
-    vertical-align:1px; white-space:normal; overflow-wrap:anywhere; }
+    vertical-align:1px; white-space:normal; overflow-wrap:break-word; }
   .status-chip.fixed { border-color:var(--gold); color:var(--gold-text); background:var(--gold-tint); }
   .status-chip.estimate { border-color:var(--amber-line); color:var(--amber-text); background:var(--amber-bg); }
   .proof-result { margin-top:16px; border-top:2px solid var(--gold); }
@@ -235,23 +235,23 @@
   .ledger { padding:16px 18px 10px; }
   .ledger h2 { margin-bottom:10px; }
   .ledger-row { display:flex; align-items:baseline; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
-  .ledger-row .l-label { flex:1; min-width:0; font-size:15px; font-weight:700; line-height:1.5; overflow-wrap:anywhere; }
+  .ledger-row .l-label { flex:1; min-width:0; font-size:15px; font-weight:700; line-height:1.5; overflow-wrap:break-word; }
   .ledger-row .l-sub { display:block; font-size:12px; font-weight:400; color:var(--muted); }
   .ledger-row .l-amt { font-size:19px; font-weight:800; white-space:nowrap; }
   .ledger-row.total { border-bottom:none; border-top:2px solid var(--gold); margin-top:2px; }
   .ledger-row.total .l-amt { font-size:24px; }
   .ledger-warn { background:var(--amber-bg); border:1px solid var(--amber-line); color:var(--amber-text);
-    border-radius:10px; padding:10px 12px; margin:10px 0 4px; font-size:14px; font-weight:700; line-height:1.6; overflow-wrap:anywhere; }
+    border-radius:10px; padding:10px 12px; margin:10px 0 4px; font-size:14px; font-weight:700; line-height:1.6; overflow-wrap:break-word; }
   .ledger-out-head { font-size:13px; font-weight:800; color:var(--muted); letter-spacing:.06em; margin:14px 0 2px; }
   button.ledger-out { display:flex; width:100%; align-items:baseline; gap:10px; background:none; border:none;
     border-bottom:1px solid var(--line); padding:11px 0; font-family:inherit; text-align:left; cursor:pointer; min-height:44px; }
-  button.ledger-out .l-label { flex:1; min-width:0; font-size:15px; line-height:1.5; overflow-wrap:anywhere; }
+  button.ledger-out .l-label { flex:1; min-width:0; font-size:15px; line-height:1.5; overflow-wrap:break-word; }
   button.ledger-out .l-amt { font-size:16px; font-weight:800; white-space:nowrap; }
   button.ledger-out .l-arrow { color:var(--muted); }
   body.masked .ledger { filter:blur(8px); }
 
 
-  /* ===== Version 87: オーロラ・クリスタル（CSSのみ。計算・データ・ID・イベント・更新挙動は不変） ===== */
+  /* ===== Version 87: オーロラ・クリスタル ===== */
   :root{
     color-scheme:dark;
     --bg:#040712; --card:rgba(255,255,255,.07); --surface:rgba(255,255,255,.07); --surface-2:rgba(255,255,255,.11);
@@ -369,13 +369,42 @@
   nav button.on{background:rgba(45,212,191,.18);color:#5EEAD4}
   @media (prefers-reduced-motion:reduce){button:active{transform:none}.tab.on{animation:none}}
 
+
+  /* ===== Version 88: オーロラ・クリスタル（実用重視） ===== */
+  body{background:linear-gradient(180deg,#040712 0%,#060B1D 55%,#040712 100%);background-attachment:fixed}
+  header{padding-left:14px;padding-right:14px;gap:6px}
+  header .logo{font-size:16px;flex:none}
+  .ver-cursive{font-family:inherit;font-size:11px;font-weight:700;transform:none;letter-spacing:.02em;flex:none}
+  header .today{font-size:11px;margin-left:auto}
+  #updateBtn{min-height:36px;padding:6px 12px;flex:none}
+  .card:not(.hero),.quick button,.cash-stat{background:rgba(10,16,34,.94);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .hero{backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.16)}
+  .num,.amt,.q-amt,.t-amt,.cs-amt,.l-amt,.proof-subtotal,.badge,.chip,.status-chip{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .status-chip{vertical-align:1px}
+  .item .name,.item .meta,.ledger-row .l-label,button.ledger-out .l-label{overflow-wrap:break-word}
+  .hero-extra{display:flex;flex-direction:column;gap:7px;line-height:1.5}
+  .hero-extra-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-height:24px}
+  .hero-extra-row strong{font-size:14px}
+  .hero-extra-sub{color:#CBD5E1}
+  .hero-extra-badges{display:flex;flex-wrap:wrap;gap:6px}
+  .hero-badge{display:inline-block;white-space:nowrap;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);border-radius:9999px;padding:3px 9px;font-size:11px;font-weight:700;color:#E2E8F0}
+  .hero-extra-warn{justify-content:space-between}
+  .hero-extra-warn .warn{flex:1;min-width:180px}
+  .hero-extra button{margin-left:auto;flex:none}
+  nav .inner{gap:0;padding:5px 4px}
+  nav button{font-size:10px;line-height:1.2;padding:6px 1px;min-height:50px;letter-spacing:0}
+  nav button svg{width:20px;height:20px}
+  .home-actions{margin-top:2px}
+  .ledger{margin-bottom:12px}
+  .bar i,.goal-fill{background:var(--aurora)}
+  @media (max-width:390px){header .today{display:none}main{padding-left:14px;padding-right:14px}.card{padding:18px 16px}}
 </style>
 </head>
 <body>
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 87</div>
+  <div class="ver-cursive" id="verTop">Version 88</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -406,7 +435,7 @@
     <div class="card">
       <h2>年間で残るお金（1年分）</h2>
       <div id="annualCalc"></div>
-      <p class="note">定期収入とボーナスから、固定費と奨学金を引いた見込み。クレカの変動支出（買い物・旅行など）は含みません。オルカン積立は固定費に含むので、その分は投資に回っています。</p>
+      <p class="note">定期収入とボーナスから固定費・奨学金を差し引いた見込みです。変動支出は含みません。</p>
     </div>
     <div class="card" id="motivationCard">
       <h2>貯金モチベーション</h2>
@@ -437,18 +466,18 @@
     </div>
     <div class="card" id="dataCard">
       <h2>データ管理</h2>
-      <button class="primary" id="btnSendSennin">仙人にデータを送ってチェックしてもらう</button>
+      <button class="primary" id="btnSendSennin">データを送って確認してもらう</button>
       <button class="ghost" id="btnExport">JSONを書き出す（バックアップ）</button>
       <button class="ghost" id="btnImport">JSONファイルから復元する</button>
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <label>JSONを直接貼り付け</label>
-      <textarea id="importText" rows="8" placeholder="仙人からもらったJSONをここに貼ってください" style="width:100%;box-sizing:border-box"></textarea>
+      <textarea id="importText" rows="8" placeholder="受け取ったJSONをここに貼り付けてください" style="width:100%;box-sizing:border-box"></textarea>
       <button class="ghost" id="btnPasteClipboard">クリップボードから貼り付ける</button>
       <button class="primary" id="btnImportText">貼り付けたJSONを取り込む</button>
       <div class="import-result" id="importResult"></div>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
-      <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 87</p>
+      <p class="note">データは端末内に保存されます。定期的な書き出しをおすすめします。</p>
+      <p class="note" id="appVer">アプリ版 Version 88</p>
     </div>
     </div></div>
   </section>
@@ -857,7 +886,7 @@ var KEY = 'kakei-v4';
 var $ = function(id) { return document.getElementById(id); };
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
-function yen(v) { return '¥' + Math.round(num(v)).toLocaleString('ja-JP'); }
+function yen(v) { var n = Math.round(num(v)); return (n < 0 ? '-¥' : '¥') + Math.abs(n).toLocaleString('ja-JP'); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function dayLabel(d) { return num(d) >= 99 ? '月末' : num(d) + '日'; }
@@ -1084,7 +1113,7 @@ function incomeStatusLabel(x) {
   var ym = ymOf(now);
   var thisDate = incomeDateInMonth(x, now.getFullYear(), now.getMonth());
   var applied = x.lastAppliedYm === ym;
-  if (thisDate && thisDate <= now && !applied) return '今月分は未反映（入金先口座を確認してね）';
+  if (thisDate && thisDate <= now && !applied) return '今月分は未反映です（入金先口座をご確認ください）';
   for (var k = 0; k < 14; k++) {
     var d = incomeDateInMonth(x, now.getFullYear(), now.getMonth() + k);
     if (!d) continue;
@@ -1598,21 +1627,19 @@ function heroExtraHtml() {
   var m = meta();
   var lines = [];
   var rec = receivablesTotal();
-  lines.push('返してもらったら残るお金 ' + yen(spendable() + rec) + '（返してもらう分 ' + yen(rec) + '）');
-  lines.push(deltaLine());
+  lines.push('<div class="hero-extra-row"><span>返してもらったら残るお金</span><strong class="num">' + yen(spendable() + rec) + '</strong><span class="hero-extra-sub">（返してもらう分 ' + yen(rec) + '）</span></div>');
+  lines.push('<div class="hero-extra-row">' + esc(deltaLine()) + '</div>');
   var stale = balanceStaleReasons();
   var cardAt84 = m.cardImportedAt || m.cardSyncedAt;
-  var fresh = '口座残高：' + daysAgoLabel(m.balanceConfirmedAt) + '確認 ／ 明細データ：' + daysAgoLabel(cardAt84) + '更新';
-  lines.push(fresh);
+  lines.push('<div class="hero-extra-badges"><span class="hero-badge">口座残高：' + esc(daysAgoLabel(m.balanceConfirmedAt)) + '確認</span><span class="hero-badge">明細データ：' + esc(daysAgoLabel(cardAt84)) + '更新</span></div>');
   if (stale.length) {
-    lines.push('<span class="warn">' + esc(stale[0]) + '。残高を再確認すると正確になります</span><button type="button" id="btnBalanceChecked">確認した</button>');
+    lines.push('<div class="hero-extra-row hero-extra-warn"><span class="warn">' + esc(stale[0]) + '。残高を再確認すると正確になります。</span><button type="button" id="btnBalanceChecked">確認した</button></div>');
   }
-  /* Version 85: カード明細が古いと新規反映分を知らずに過大表示になるため警告 */
   var cardDate84 = parseDateStr(cardAt84);
   if (!cardDate84 || Math.round((new Date().setHours(0,0,0,0) - cardDate84) / 86400000) >= 2) {
-    lines.push('<span class="warn">明細データが古い可能性があります。新しい利用分が反映されると使えるお金は減ります</span>');
+    lines.push('<div class="hero-extra-row"><span class="warn">明細データが古い可能性があります。新しい利用分が反映されると使えるお金は減ります。</span></div>');
   }
-  return lines.join('<br>');
+  return lines.join('');
 }
 function nextIncomeLabel() {
   var now = new Date(), best = null;
@@ -2037,14 +2064,14 @@ function renderHome() {
     $('goalPct').textContent = pct.toFixed(1) + '%';
     $('goalFill').style.width = pct + '%';
     var left = Math.max(0, goal - nw);
-    var msg = pct >= 100 ? '目標達成！お主は大したもんじゃ' :
-      pct >= 75 ? 'あと少しじゃ、背中が見えとる' :
-      pct >= 50 ? '半分を超えた、ここからが本番じゃ' :
-      pct >= 25 ? '4分の1到達、いいペースじゃ' :
-      pct >= 10 ? '2桁%に乗った、積み上げが効いとる' :
-      'まずは10%を目指すんじゃ';
+    var msg = pct >= 100 ? '目標達成です' :
+      pct >= 75 ? '達成まであと少しです' :
+      pct >= 50 ? '半分を超えました' :
+      pct >= 25 ? '4分の1に到達しました' :
+      pct >= 10 ? '2桁%に到達しました' :
+      'まずは10%を目指しましょう';
     $('goalMsg').textContent = msg;
-    $('goalNote').textContent = '純資産 ' + yen(netWorth()) + ' ／ あと ' + yen(left) + '。毎月の積立が未来のお主への仕送りじゃ。';
+    $('goalNote').textContent = '純資産 ' + yen(netWorth()) + ' ／ あと ' + yen(left) + '。毎月の積立を継続しましょう。';
   })();
   $('qCredit').textContent = yen(creditUnpaid());
   $('qCreditSub').textContent = '未払い ' + creditUnpaidCount() + '件';
@@ -2344,7 +2371,7 @@ function renderCredit() {
       var detailTotal = entriesIn + fixedIn + sharesIn;
       var diff = num(b.amount) - detailTotal;
       var rec = document.createElement('div'); rec.className = 'item';
-      var diffText = diff === 0 ? '差額 0円（ぴったり合っとる）'
+      var diffText = diff === 0 ? '差額 ¥0（一致しています）'
         : (diff > 0 ? '差額 +' + yen(diff) + '（未入力の利用分）'
                     : '差額 ' + yen(diff) + '（明細が確定額より多い。二重入力か、含まれていない明細を疑う）');
       rec.innerHTML = '<div class="grow"><div class="name">照合</div><div class="meta">確定額 ' + yen(b.amount) +
@@ -2487,11 +2514,7 @@ function resetCardForm() {
   $('cardName').value = ''; $('cardMemo').value = ''; $('cardAmount').value = '';
   $('cardDate').value = todayStr();
   $('cashDate').value = todayStr();
-$('cardDate').addEventListener('change', function() {
-  var p = (this.value || todayStr()).split('-').map(Number);
-  var nx = new Date(p[0], p[1], 1);
-  $('cardDebit').value = ymOf(nx);
-}); $('cardDebit').value = nextMonthStr();
+  $('cardDebit').value = nextMonthStr();
   $('cardFormTitle').textContent = '利用明細を追加'; $('cardSave').textContent = '追加する'; $('cardCancel').style.display = 'none';
 }
 $('cardSave').addEventListener('click', function() {
@@ -2507,6 +2530,11 @@ $('cardSave').addEventListener('click', function() {
   resetCardForm(); save(); renderAll();
 });
 $('cardCancel').addEventListener('click', resetCardForm);
+$('cardDate').addEventListener('change', function() {
+  var p = (this.value || todayStr()).split('-').map(Number);
+  var nx = new Date(p[0], p[1], 1);
+  $('cardDebit').value = ymOf(nx);
+});
 
 /* ===== NISA ===== */
 var editNisaId = null, nisaFrame = 'つみたて';
@@ -2517,7 +2545,7 @@ document.querySelectorAll('#nisaFrameSeg button').forEach(function(b) {
   });
 });
 
-var NISA_COLORS = ['#0A1C30','#B98A1F','#5B7A99','#9AA9B8','#7A5806','#43566B','#E3B341','#7A8A9E'];
+var NISA_COLORS = ['#2DD4BF','#22D3EE','#A78BFA','#34D399','#F9A8D4','#60A5FA','#5EEAD4','#C4B5FD'];
 function shortNisaName(n){ return String(n||'').replace('eMAXIS Slim ','').replace('インデックス・ファンド','').replace('（オール・カントリー）',''); }
 function recordNisaHistory(){
   if(!Array.isArray(S.nisaHistory)) S.nisaHistory=[];
@@ -2572,7 +2600,7 @@ function renderCash() {
   var sorted = cashEntries().slice().sort(function(a, b) {
     return a.date === b.date ? (a.id < b.id ? 1 : -1) : (a.date < b.date ? 1 : -1);
   });
-  if (!sorted.length) { list.innerHTML = '<div class="empty">まだ現金の記録はありません。上のフォームから記録してね。</div>'; return; }
+  if (!sorted.length) { list.innerHTML = '<div class="empty">現金の記録はまだありません。上のフォームから記録してください。</div>'; return; }
   var lastDate = '';
   sorted.forEach(function(x) {
     if (x.date !== lastDate) {
@@ -2703,15 +2731,15 @@ function renderNisaCharts(){
     if(frac>=0.999){ paths+='<circle cx="'+cx+'" cy="'+cy+'" r="'+((r+inner)/2)+'" fill="none" stroke="'+col+'" stroke-width="'+(r-inner)+'"/>'; }
     else if(frac>0){ var large=frac>0.5?1:0;
       function P(rr,a){return (cx+rr*Math.cos(a)).toFixed(1)+','+(cy+rr*Math.sin(a)).toFixed(1);}
-      paths+='<path d="M'+P(r,a0)+' A'+r+','+r+' 0 '+large+' 1 '+P(r,a1)+' L'+P(inner,a1)+' A'+inner+','+inner+' 0 '+large+' 0 '+P(inner,a0)+' Z" fill="'+col+'" stroke="#fff" stroke-width="2"/>'; }
+      paths+='<path d="M'+P(r,a0)+' A'+r+','+r+' 0 '+large+' 1 '+P(r,a1)+' L'+P(inner,a1)+' A'+inner+','+inner+' 0 '+large+' 0 '+P(inner,a0)+' Z" fill="'+col+'" stroke="#040712" stroke-width="2"/>'; }
     a0=a1;
     legend+='<div style="display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px"><span style="width:12px;height:12px;border-radius:3px;background:'+col+';flex:none"></span><span style="flex:1">'+esc(shortNisaName(x.name))+'<span style="color:var(--muted)">（'+esc(x.frame)+'）</span></span><span style="color:var(--muted)">'+yen(x.value)+'</span><b style="min-width:52px;text-align:right">'+(frac*100).toFixed(1)+'%</b></div>';
   });
   var usPct=tot>0?usAmt/tot*100:0;
   pie.innerHTML='<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">'
     +'<svg viewBox="0 0 180 180" style="width:160px;height:160px;flex:none">'+paths
-    +'<text x="90" y="84" text-anchor="middle" font-size="13" fill="#6b7280">評価額</text>'
-    +'<text x="90" y="106" text-anchor="middle" font-size="19" font-weight="700" fill="#111827">'+yen(tot)+'</text></svg>'
+    +'<text x="90" y="84" text-anchor="middle" font-size="13" fill="#CBD5E1">評価額</text>'
+    +'<text x="90" y="106" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">'+yen(tot)+'</text></svg>'
     +'<div style="flex:1;min-width:200px">'+legend+'</div></div>'
     +'<p class="note" style="margin-top:10px">米国株の実質比率は約<b>'+usPct.toFixed(0)+'%</b>（オルカンの中身の約64%が米国株のため）。銘柄は分かれていても、中身は米国に偏っています。新しい積立をオルカンだけにすると、この偏りは少しずつ薄まります。</p>';
   /* 折れ線で分かること: 元本に対して増えた分（運用益）と、積立で元本が増えた分を分ける */
@@ -2728,15 +2756,15 @@ function renderNisaCharts(){
     +' '+h.slice().reverse().map(function(x,j){var i=h.length-1-j;return 'L'+X(i).toFixed(1)+','+Y(num(x.principal)).toFixed(1);}).join(' ')+' Z';
   var grid='';
   for(var g=0;g<=2;g++){ var gv=mn+(mx-mn)*g/2, gy=Y(gv);
-    grid+='<line x1="'+padL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+gy.toFixed(1)+'" stroke="#eef2f7" stroke-width="1"/>'
-      +'<text x="'+padL+'" y="'+(gy-5).toFixed(1)+'" font-size="14" fill="#9ca3af">'+Math.round(gv/10000)+'万円</text>'; }
-  var dots=h.map(function(x,i){return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(num(x.total)).toFixed(1)+'" r="4.5" fill="#fff" stroke="#b8860b" stroke-width="2.5"/>';}).join('');
+    grid+='<line x1="'+padL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+gy.toFixed(1)+'" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>'
+      +'<text x="'+padL+'" y="'+(gy-5).toFixed(1)+'" font-size="14" fill="#CBD5E1">'+Math.round(gv/10000)+'万円</text>'; }
+  var dots=h.map(function(x,i){return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(num(x.total)).toFixed(1)+'" r="4.5" fill="#0A1022" stroke="#2DD4BF" stroke-width="2.5"/>';}).join('');
   var first=h[0], last=h[h.length-1], gain=tot-pri, gainPct=pri>0?gain/pri*100:0;
   line.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+grid
-    +'<path d="'+area+'" fill="rgba(37,99,235,0.12)"/>'
-    +'<polyline points="'+pts('principal')+'" fill="none" stroke="#2e5a88" stroke-width="2" stroke-dasharray="6 5"/>'
-    +'<polyline points="'+pts('total')+'" fill="none" stroke="#b8860b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+dots
-    +'<text x="'+padL+'" y="'+(H-10)+'" font-size="15" fill="#6b7280">'+esc(first.date.slice(5).replace('-','/'))+'</text>'
+    +'<path d="'+area+'" fill="rgba(45,212,191,0.14)"/>'
+    +'<polyline points="'+pts('principal')+'" fill="none" stroke="#A78BFA" stroke-width="2" stroke-dasharray="6 5"/>'
+    +'<polyline points="'+pts('total')+'" fill="none" stroke="#2DD4BF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+dots
+    +'<text x="'+padL+'" y="'+(H-10)+'" font-size="15" fill="#CBD5E1">'+esc(first.date.slice(5).replace('-','/'))+'</text>'
     +'<text x="'+(W-padR)+'" y="'+(H-10)+'" font-size="15" fill="#6b7280" text-anchor="end">'+esc(last.date.slice(5).replace('-','/'))+'</text></svg>'
     +'<p class="note">青い線と点線の間（色のついた部分）が運用で増えた分です。今は元本 '+yen(pri)+' に対して <b>'+yen(gain)+'（'+(gain>=0?'+':'')+gainPct.toFixed(1)+'%）</b>。点線が階段状に上がるのは、毎月の積立で元本が増えた分です。</p>';
 }
@@ -2972,7 +3000,7 @@ $('btnSendSennin').addEventListener('click', function() {
     a.href = URL.createObjectURL(file);
     a.download = file.name;
     document.body.appendChild(a); a.click(); a.remove();
-    alert('ファイルを保存しました。仙人とのチャットに添付して送ってください');
+    alert('ファイルを保存しました。チャットに添付して送信してください');
   }
 });
 $('btnExport').addEventListener('click', function() {
@@ -3257,7 +3285,7 @@ function importDataText(text) {
 $('btnPasteClipboard').addEventListener('click', function() {
   if (navigator.clipboard && navigator.clipboard.readText) {
     navigator.clipboard.readText().then(function(t) {
-      if (t) { $('importText').value = t; showToast('貼り付けました。「取り込む」を押してね'); }
+      if (t) { $('importText').value = t; showToast('貼り付けました。「取り込む」を押してください'); }
       else { $('importText').focus(); }
     }).catch(function() { $('importText').focus(); alert('自動で貼れませんでした。欄を長押しして貼り付けてね'); });
   } else { $('importText').focus(); alert('欄を長押しして貼り付けてね'); }
@@ -3338,7 +3366,7 @@ if ('serviceWorker' in navigator) {
         }, 2500);
       }).catch(function() {
         userPressed = false;
-        showUpdate('確認できませんでした（通信を確認してね）', false);
+        showUpdate('確認できませんでした（通信状況をご確認ください）', false);
       });
     });
   }).catch(function() {});
