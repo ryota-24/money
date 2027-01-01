@@ -6,8 +6,8 @@
 <title>おかね管理</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="https://ryota-24.github.io/money/v3/icon-180.png">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F7FA">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#071627">
+<meta name="theme-color" content="#07090F">
+
 <style>
   :root {
     --bg: #f4f6f9;
@@ -491,13 +491,155 @@
   button.ledger-out .l-amt { font-size:16px; font-weight:800; white-space:nowrap; }
   button.ledger-out .l-arrow { color:var(--muted); }
   body.masked .ledger { filter:blur(8px); }
+
+  /* ===== Version 86: ダーク・グラスモーフィズム（表示だけ。計算・データ・操作・更新挙動は不変） ===== */
+  :root{
+    color-scheme:dark;
+    --bg:#07090F; --card:rgba(255,255,255,.07); --surface:rgba(255,255,255,.07); --surface-2:rgba(255,255,255,.10);
+    --ink:#FFFFFF; --muted:rgba(255,255,255,.62); --line:rgba(255,255,255,.12); --line-strong:rgba(255,255,255,.22); --border:rgba(255,255,255,.12);
+    --blue:#FFFFFF; --blue-dark:#FFFFFF; --navy:#07090F; --navy-muted:rgba(255,255,255,.62);
+    --gold:#34D399; --gold-bright:#34D399; --gold-text:#34D399; --gold-tint:rgba(52,211,153,.12);
+    --warn:#FB7185; --warn-text:#FDA4AF; --warn-tint:rgba(251,113,133,.12);
+    --error:#FB7185; --error-tint:rgba(251,113,133,.12);
+    --green:#34D399; --pos:#34D399; --red:#FB7185; --neg:#FB7185;
+    --amber-bg:rgba(251,113,133,.12); --amber-line:rgba(251,113,133,.55); --amber-text:#FDA4AF;
+    --placeholder:rgba(255,255,255,.45);
+    --hero-a:rgba(255,255,255,.08); --hero-b:rgba(255,255,255,.05); --hero-muted:rgba(255,255,255,.62);
+    --nav-bg:rgba(255,255,255,.08); --header-bg:rgba(7,9,15,.72);
+    --radius:24px; --shadow:none;
+    --serif:inherit;
+  }
+  html{background:#07090F}
+  body{
+    background:
+      radial-gradient(420px 420px at 12% -60px, rgba(30,58,138,.55), transparent 65%),
+      radial-gradient(460px 460px at 105% 18%, rgba(76,29,149,.42), transparent 65%),
+      radial-gradient(420px 420px at -10% 78%, rgba(15,118,110,.34), transparent 65%),
+      #07090F;
+    background-attachment:fixed;
+    color:#FFFFFF;
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Display","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    font-variant-numeric:tabular-nums;
+  }
+  header{background:rgba(7,9,15,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.12)}
+  header .logo{font-family:inherit;color:#fff}
+  header .logo span{color:#34D399}
+  header .today{color:rgba(255,255,255,.6)}
+  .ver-cursive{color:rgba(255,255,255,.6)}
+  main{max-width:640px;padding:18px 16px 205px}
+  .card,.quick button,.cash-stat{
+    background:rgba(255,255,255,.07);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    border:1px solid rgba(255,255,255,.12);
+    border-radius:24px;box-shadow:none;
+  }
+  .card{padding:20px;margin-bottom:16px}
+  .card h2{color:#fff}
+  .num,.amt,.q-amt,.t-amt,.cs-amt,.l-amt,.hero .net{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .hero{
+    background:rgba(255,255,255,.08);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    border:1px solid rgba(255,255,255,.12);border-radius:24px;box-shadow:none;color:#fff;
+  }
+  .hero::after{display:none}
+  .hero h2{color:rgba(255,255,255,.6)}
+  .hero .net{color:#fff;text-shadow:0 0 24px rgba(52,211,153,.18)}
+  .hero .formula,.hero-hint{color:rgba(255,255,255,.6)}
+  .hero-extra{border-top:1px solid rgba(255,255,255,.12);color:#fff}
+  .hero-extra .warn{color:#FB7185}
+  .hero-extra button{border:1px solid rgba(52,211,153,.6);background:rgba(52,211,153,.12);color:#34D399;border-radius:9999px}
+  .hero-dots .on{color:#34D399}
+  .eye-btn{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:rgba(255,255,255,.6)}
+  .eye-btn[aria-pressed="true"]{color:#34D399;border-color:rgba(52,211,153,.6)}
+  button.primary,.detail-close{
+    background:#34D399;color:#07090F;border:none;border-radius:9999px;box-shadow:0 0 18px rgba(52,211,153,.25);
+  }
+  button.primary:active,.detail-close:active{background:#34D399}
+  button.ghost,button.small,.preset,.quick-amt button,.seg-row button,.seg button{
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:9999px;
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  }
+  button.small{color:rgba(255,255,255,.75)}
+  button.small.blue{color:#34D399;border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.10)}
+  button.small.danger{color:#FB7185}
+  .seg-row button.on,.seg button.on,.seg button.on.green{
+    background:#34D399;border-color:#34D399;color:#07090F;
+  }
+  .seg button.on.red{background:#FB7185;border-color:#FB7185;color:#07090F}
+  #updateBtn{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;border-radius:9999px}
+  label{color:rgba(255,255,255,.75)}
+  input,select,textarea{
+    background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:16px;
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color-scheme:dark;
+  }
+  input::placeholder,textarea::placeholder{color:rgba(255,255,255,.45)}
+  input:focus,select:focus,textarea:focus{outline:2px solid rgba(52,211,153,.7);border-color:#34D399;background:rgba(255,255,255,.09)}
+  :focus-visible{outline:3px solid rgba(52,211,153,.8);outline-offset:2px}
+  .item .meta,.note,.empty,.sheet-hint,.proof-note{color:rgba(255,255,255,.6)}
+  .badge{background:rgba(251,113,133,.12);color:#FDA4AF;border:1px solid rgba(251,113,133,.5);border-radius:9999px}
+  .chip{background:rgba(255,255,255,.07);color:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.12);border-radius:9999px}
+  .bar,.goal-track{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.12);border-radius:9999px;overflow:hidden}
+  .bar i{background:#34D399}
+  .bar i.credit{background:#FB7185}
+  .goal-fill{background:#34D399}
+  .quick .q-label,.quick .q-sub{color:rgba(255,255,255,.6)}
+  .quick .q-label .arrow{color:#34D399}
+  .detail-sheet,.quick-sheet{background:rgba(7,9,15,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .detail-inner,.quick-inner{
+    background:rgba(20,24,38,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    border:1px solid rgba(255,255,255,.12);border-bottom:none;border-radius:24px 24px 0 0;color:#fff;
+  }
+  .update-bar{background:rgba(20,24,38,.92);border-bottom:1px solid rgba(255,255,255,.12);color:#fff}
+  .update-fill{background:#34D399}
+  .home-actions button{border-radius:9999px}
+  .home-actions .act-record{background:#34D399;color:#07090F;box-shadow:0 0 18px rgba(52,211,153,.25)}
+  .home-actions .act-import{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  .fab-record{
+    right:16px;bottom:calc(96px + env(safe-area-inset-bottom));
+    background:#34D399;color:#07090F;border-radius:9999px;
+    box-shadow:0 0 22px rgba(52,211,153,.35);
+  }
+  .toast{background:rgba(20,24,38,.92);border:1px solid rgba(52,211,153,.55);border-radius:24px;color:#fff;bottom:calc(166px + env(safe-area-inset-bottom))}
+  .import-result{background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.45);border-radius:24px;color:#fff}
+  .fresh-badge{background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.45);color:#A7F3D0;border-radius:9999px}
+  .proof-formula{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:24px;color:#fff}
+  .proof-formula .proof-eq{color:#34D399}
+  .proof-head{border-bottom:1px solid rgba(255,255,255,.12)}
+  .status-chip{border-color:rgba(255,255,255,.22);color:rgba(255,255,255,.7);border-radius:9999px}
+  .status-chip.fixed{border-color:rgba(52,211,153,.55);color:#34D399;background:rgba(52,211,153,.10)}
+  .status-chip.estimate{border-color:rgba(251,113,133,.55);color:#FDA4AF;background:rgba(251,113,133,.10)}
+  .proof-result{border-top:1px solid rgba(255,255,255,.12)}
+  .ledger-row{border-bottom:1px solid rgba(255,255,255,.12)}
+  .ledger-row .l-sub{color:rgba(255,255,255,.6)}
+  .ledger-row.total{border-top:1px solid rgba(52,211,153,.55)}
+  .ledger-row.total .l-amt{color:#34D399}
+  .ledger-warn{background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.55);color:#FDA4AF;border-radius:16px}
+  .ledger-out-head{color:rgba(255,255,255,.6)}
+  button.ledger-out{border-bottom:1px solid rgba(255,255,255,.12);color:#fff}
+  button.ledger-out .l-arrow{color:rgba(255,255,255,.6)}
+  /* フローティング型ボトムナビ */
+  nav{
+    left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));
+    max-width:616px;margin:0 auto;
+    background:rgba(255,255,255,.08);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    border:1px solid rgba(255,255,255,.12);border-radius:9999px;
+    padding-bottom:0;box-shadow:none;
+  }
+  nav .inner{padding:6px;gap:2px}
+  nav button{min-height:52px;border-radius:9999px;color:rgba(255,255,255,.6)}
+  nav button.on{background:rgba(52,211,153,.16);color:#34D399}
+  @media (prefers-reduced-motion: reduce){
+    button:active{transform:none}
+    .tab.on{animation:none}
+  }
 </style>
 </head>
 <body>
 <div class="update-bar" id="updateBar"><span id="updateMsg">更新を確認しています…</span><div class="update-track"><div class="update-fill"></div></div></div>
 <header>
   <div class="logo">おかね<span>管理</span></div>
-  <div class="ver-cursive" id="verTop">Version 85</div>
+  <div class="ver-cursive" id="verTop">Version 86</div>
   <button id="updateBtn" type="button">更新</button>
   <div class="today" id="todayLabel"></div>
 </header>
@@ -570,7 +712,7 @@
       <div class="import-result" id="importResult"></div>
       <button class="ghost" id="btnReset">サンプルデータに戻す</button>
       <p class="note">データはこの端末のブラウザ内に保存されます。大切なデータは定期的に書き出して保管してください。</p>
-      <p class="note" id="appVer">アプリ版 Version 85</p>
+      <p class="note" id="appVer">アプリ版 Version 86</p>
     </div>
     </div></div>
   </section>
