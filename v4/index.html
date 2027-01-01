@@ -6,8 +6,9 @@
 /* Dark Aurora / Crystal Glass。寸法は仕様基準（390px） */
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;font-size:14px;color:#E8EEF9;background:#040712;background-image:radial-gradient(600px 400px at 15% -5%,rgba(34,211,238,.18),transparent 60%),radial-gradient(600px 420px at 90% 0%,rgba(52,211,153,.14),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(167,139,250,.14),transparent 60%);background-attachment:fixed;min-height:100vh;font-variant-numeric:tabular-nums}
-.wrap{max-width:480px;margin:0 auto;padding:16px 16px 96px}
-h1{font-size:20px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 8px}.sub{color:#93A4C4;font-size:12px}
+.wrap{max-width:480px;margin:0 auto;padding:14px 16px calc(128px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+h2{font-size:16px;margin:0 0 8px}.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 12px}.topbar .sub{color:#C3D2EC;font-size:13px;font-weight:600}.ver{flex:none;color:#04202A;background:#5EEAD4;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;letter-spacing:.02em}.top-actions{display:flex;align-items:center;gap:8px;flex:none}.app-update-btn{min-height:38px;padding:0 12px;font-size:13px;font-weight:700;border-radius:999px;background:rgba(94,234,212,.14);color:#5EEAD4;border:1px solid rgba(94,234,212,.6);white-space:nowrap}
 .card{background:rgba(10,16,34,.94);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px;margin:0 0 12px}
 .hero{backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);text-align:center}
 .hero .label{color:#93A4C4;font-size:13px}.hero .amt{font-size:38px;font-weight:700;letter-spacing:-.5px;margin:4px 0;color:#2DD4BF;white-space:nowrap}.hero .amt.neg{color:#FDA4AF}
@@ -18,6 +19,9 @@ button.sub2{background:rgba(255,255,255,.08);color:#E8EEF9;border:1px solid rgba
 button.danger{background:transparent;color:#FDA4AF;border:1px solid rgba(253,164,175,.45);min-height:40px}
 button.small{min-height:40px;padding:0 12px;font-size:13px}
 button.rowbtn{background:none;color:#E8EEF9;font-weight:400;border-radius:0;padding:6px 0;min-height:44px}
+#summary .row,#summaryDetail .row,#nextPay .row{padding:5px 0;min-height:36px;font-size:14px}
+#summary .rowbtn,#summaryDetail .rowbtn{min-height:36px;padding:5px 0}
+#summary>*+*,#summaryDetail .detail>*+*,#nextPay>*+*{border-top:1px solid rgba(255,255,255,.07)}
 input,select,textarea{width:100%;min-height:46px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;font-size:16px;background:rgba(255,255,255,.06);color:#E8EEF9;color-scheme:dark}
 textarea{min-height:80px;font-size:13px}
 label{font-size:12px;color:#93A4C4;display:block;margin:8px 0 4px}
@@ -28,15 +32,18 @@ label{font-size:12px;color:#93A4C4;display:block;margin:8px 0 4px}
 .tabs button{flex:1;background:none;color:#93A4C4;border-radius:0;min-height:52px;padding:8px 2px calc(8px + env(safe-area-inset-bottom));font-size:13px}
 .tabs button.on{color:#2DD4BF}
 .page{display:none}.page.on{display:block}
-.quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{background:rgba(45,212,191,.12);color:#2DD4BF;border:1px solid rgba(45,212,191,.35);min-height:44px}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.quick button{background:rgba(45,212,191,.14);color:#5EEAD4;border:1px solid rgba(45,212,191,.45);min-height:42px;padding:0 4px;font-size:13px;white-space:nowrap}
 .switch{display:flex;align-items:center;gap:8px;font-size:13px;color:#E8EEF9}.switch input{width:auto;min-height:0;transform:scale(1.25);accent-color:#2DD4BF}
 .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid rgba(253,164,175,.5);color:#FDA4AF;margin-left:6px}
 .badge.ok{border-color:rgba(52,211,153,.5);color:#34D399}
 .detail{border-top:1px solid rgba(255,255,255,.10);margin-top:4px;padding-top:4px}
-.banner{border:1px solid rgba(253,164,175,.5);color:#FDA4AF;border-radius:12px;padding:10px;margin:0 0 12px;font-size:13px}
+.banner{background:#2A0E18;border:1px solid rgba(253,164,175,.65);border-left:4px solid #FDA4AF;color:#FFE4E6;border-radius:12px;padding:11px 12px;margin:0 0 12px;font-size:13px;line-height:1.65;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.banner.info{background:#062A2A;border-color:rgba(94,234,212,.55);border-left-color:#2DD4BF;color:#E6FFFA}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.record-btn{width:100%;min-height:52px;font-size:16px;font-weight:800;border-radius:14px;box-shadow:0 8px 22px rgba(45,212,191,.35)}
+.quick-note{margin-top:8px;text-align:center}
 </style></head><body><div class="wrap">
-<h1>使える現金</h1><div class="sub">Version 92 ・ 今日から来月末まで</div>
+<div class="topbar"><span class="sub">今日から来月末まで</span><span class="top-actions"><span class="ver">Version 93</span><button class="app-update-btn" onclick="checkAppUpdate()">アプリを更新</button></span></div>
 <div id="banner"></div>
 
 <section id="page-home" class="page on">
@@ -52,8 +59,8 @@ label{font-size:12px;color:#93A4C4;display:block;margin:8px 0 4px}
   <div><label>支払い元</label><select id="qAccount"><option value="bank">銀行</option><option value="wallet">財布</option></select></div></div>
   <div class="grid"><div><label>種類</label><select id="qType"><option value="expense">支出</option><option value="income">収入</option></select></div>
   <div><label>記録の種類</label><select id="qKind"><option value="real">残高に反映</option><option value="memo">メモのみ</option></select></div></div>
-  <div class="actions"><button onclick="addQuick()">記録する</button></div>
-  <div class="muted">記録は即時保存。ホームの数字は更新ボタンで再計算。</div></div>
+  <div class="actions"><button class="record-btn" onclick="addQuick()">記録する</button></div>
+  <div class="muted quick-note">記録は即時保存。ホームの数字は更新ボタンで再計算。</div></div>
 </section>
 
 <section id="page-input" class="page">
@@ -291,7 +298,7 @@ try{const raw=localStorage.getItem(KEY);
  else{const parsed=JSON.parse(raw);
   if(parsed.schemaVersion===2){state=Object.assign(emptyState(),parsed);ensurePlanned(state)}
   else{backupRaw(raw,"pre-v92");state=migrateToV2(parsed);
-   state.migrationNote="V92へ移行しました。移行前データはバックアップに残っています。当日分の予定を含むため、数字が前と変わる場合があります。";
+   state.migrationNote="移行しました。移行前データはバックアップに残っています。当日分の予定を含むため、数字が前と変わる場合があります。";
    localStorage.setItem(KEY,JSON.stringify(state))}}
 }catch(e){loadError="保存データが読めませんでした。上書きせず停止しています。設定のバックアップから復元してください。";
  state=emptyState()}
@@ -313,7 +320,7 @@ function renderHome(){
  $("horizon").textContent="来月末（"+r.horizon.replace(/-/g,"/")+"）まで";
  $("updated").textContent="最終更新："+state.snapshot.at;renderDirty();
  $("banner").innerHTML=(loadError?'<div class="banner">'+esc(loadError)+"</div>":"")+
-  (state.migrationNote?'<div class="banner" style="border-color:rgba(45,212,191,.5);color:#2DD4BF">'+esc(state.migrationNote)+"</div>":"");
+  (state.migrationNote?'<div class="banner info">'+esc(state.migrationNote.replace(/^V\d+へ移行しました。/,"移行しました。"))+"</div>":"");
  const row=(key,label,val,cls)=>`<button class="row rowbtn" onclick="toggleDetail('${key}')"><span>${label}</span><b class="${cls||""}">${yen(val)}</b></button>`;
  $("summary").innerHTML=row("balance","現在残高",r.balance)+row("income","将来収入",r.income,"pos")+
   row("payments","将来支払い",r.payments,"neg")+
