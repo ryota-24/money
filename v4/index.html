@@ -3,22 +3,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>使える現金</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;background:#f5f5f7;color:#1d1d1f}
-.wrap{max-width:480px;margin:0 auto;padding:20px 16px 110px}h1{font-size:28px;margin:8px 0 4px}h2{font-size:17px;margin:0 0 12px}.sub{color:#6e6e73;font-size:13px}
-.card{background:#fff;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 2px 14px rgba(0,0,0,.05)}
-.hero{text-align:center;padding:28px 18px}.hero .label{color:#6e6e73;font-size:14px}.hero .amt{font-size:44px;font-weight:700;letter-spacing:-1px;margin:8px 0;color:#0071e3}.hero .amt.neg{color:#d70015}
-.row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:15px}.row b{white-space:nowrap}.muted{color:#6e6e73;font-size:13px}.pos{color:#248a3d}.neg{color:#d70015}
-button{border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:600;background:#0071e3;color:#fff;cursor:pointer}button.sub2{background:#e8e8ed;color:#1d1d1f}button.danger{background:#fff;color:#d70015;border:1px solid #f0c9cc}
-input,select{width:100%;padding:11px;border:1px solid #d2d2d7;border-radius:10px;font-size:16px;background:#fff}label{font-size:13px;color:#6e6e73;display:block;margin:10px 0 4px}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:#E8EEF9;background:#040712;background-image:radial-gradient(600px 400px at 15% -5%,rgba(34,211,238,.20),transparent 60%),radial-gradient(600px 420px at 90% 0%,rgba(52,211,153,.16),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(167,139,250,.16),transparent 60%);background-attachment:fixed;min-height:100vh;font-variant-numeric:tabular-nums}
+.wrap{max-width:480px;margin:0 auto;padding:20px 16px 110px}h1{font-size:28px;margin:8px 0 4px}h2{font-size:17px;margin:0 0 12px}.sub{color:#93A4C4;font-size:13px}
+.card{background:rgba(10,16,34,.94);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 8px 32px rgba(0,0,0,.45);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.hero{text-align:center;padding:28px 18px}.hero .label{color:#93A4C4;font-size:14px}.hero .amt{font-size:44px;font-weight:700;letter-spacing:-1px;margin:8px 0;color:#2DD4BF;white-space:nowrap}.hero .amt.neg{color:#FDA4AF}
+.row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:15px}.row b{white-space:nowrap}.muted{color:#93A4C4;font-size:13px}.pos{color:#34D399}.neg{color:#FDA4AF}
+button{border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:600;background:linear-gradient(135deg,#22D3EE,#2DD4BF);color:#04202A;cursor:pointer}button.sub2{background:rgba(255,255,255,.10);color:#E8EEF9;border:1px solid rgba(255,255,255,.16)}button.danger{background:transparent;color:#FDA4AF;border:1px solid rgba(253,164,175,.45)}
+input,select{width:100%;padding:11px;border:1px solid rgba(255,255,255,.16);border-radius:10px;font-size:16px;background:rgba(255,255,255,.06);color:#E8EEF9;color-scheme:dark}label{font-size:13px;color:#93A4C4;display:block;margin:10px 0 4px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
-.item{border-top:1px solid #eee;padding:12px 0}.item:first-of-type{border-top:0}
-.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border-top:1px solid #e5e5ea;display:flex;justify-content:center;z-index:10}
-.tabs inner{display:flex;width:100%;max-width:480px}.tabs button{flex:1;background:none;color:#6e6e73;border-radius:0;padding:10px 2px calc(10px + env(safe-area-inset-bottom));font-size:12px}.tabs button.on{color:#0071e3}
-.page{display:none}.page.on{display:block}.quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{background:#eef4ff;color:#0071e3}
-.switch{display:flex;align-items:center;gap:8px}.switch input{width:auto;transform:scale(1.3)}
-textarea{width:100%;min-height:90px;border:1px solid #d2d2d7;border-radius:10px;padding:10px}
+.item{border-top:1px solid rgba(255,255,255,.10);padding:12px 0}.item:first-of-type{border-top:0}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(4,7,18,.82);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-top:1px solid rgba(255,255,255,.16);display:flex;justify-content:center;z-index:10}
+.tabs inner{display:flex;width:100%;max-width:480px}.tabs button{flex:1;background:none;color:#93A4C4;border-radius:0;padding:10px 2px calc(10px + env(safe-area-inset-bottom));font-size:12px}.tabs button.on{color:#2DD4BF}
+.page{display:none}.page.on{display:block}.quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{background:rgba(45,212,191,.14);color:#2DD4BF;border:1px solid rgba(45,212,191,.35)}
+.switch{display:flex;align-items:center;gap:8px}.switch input{width:auto;transform:scale(1.3);accent-color:#2DD4BF}
+textarea{width:100%;min-height:90px;border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:10px;background:rgba(255,255,255,.06);color:#E8EEF9}
 </style></head><body><div class="wrap">
-<h1>使える現金</h1><div class="sub">Version 90 ・ 来月末まで</div>
+<h1>使える現金</h1><div class="sub">Version 91 ・ 来月末まで</div>
 <section id="page-home" class="page on">
  <div class="card hero"><div class="label">あといくら使っていいか</div><div class="amt" id="hero">¥0</div>
  <div class="muted" id="horizon"></div><br><button onclick="checkUpdate()">残高・計算を更新</button>
