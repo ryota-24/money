@@ -3,214 +3,453 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>使える現金</title>
 <style>
+/* Dark Aurora / Crystal Glass。寸法は仕様基準（390px） */
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:#E8EEF9;background:#040712;background-image:radial-gradient(600px 400px at 15% -5%,rgba(34,211,238,.20),transparent 60%),radial-gradient(600px 420px at 90% 0%,rgba(52,211,153,.16),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(167,139,250,.16),transparent 60%);background-attachment:fixed;min-height:100vh;font-variant-numeric:tabular-nums}
-.wrap{max-width:480px;margin:0 auto;padding:20px 16px 110px}h1{font-size:28px;margin:8px 0 4px}h2{font-size:17px;margin:0 0 12px}.sub{color:#93A4C4;font-size:13px}
-.card{background:rgba(10,16,34,.94);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 8px 32px rgba(0,0,0,.45);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
-.hero{text-align:center;padding:28px 18px}.hero .label{color:#93A4C4;font-size:14px}.hero .amt{font-size:44px;font-weight:700;letter-spacing:-1px;margin:8px 0;color:#2DD4BF;white-space:nowrap}.hero .amt.neg{color:#FDA4AF}
-.row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:15px}.row b{white-space:nowrap}.muted{color:#93A4C4;font-size:13px}.pos{color:#34D399}.neg{color:#FDA4AF}
-button{border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:600;background:linear-gradient(135deg,#22D3EE,#2DD4BF);color:#04202A;cursor:pointer}button.sub2{background:rgba(255,255,255,.10);color:#E8EEF9;border:1px solid rgba(255,255,255,.16)}button.danger{background:transparent;color:#FDA4AF;border:1px solid rgba(253,164,175,.45)}
-input,select{width:100%;padding:11px;border:1px solid rgba(255,255,255,.16);border-radius:10px;font-size:16px;background:rgba(255,255,255,.06);color:#E8EEF9;color-scheme:dark}label{font-size:13px;color:#93A4C4;display:block;margin:10px 0 4px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
-.item{border-top:1px solid rgba(255,255,255,.10);padding:12px 0}.item:first-of-type{border-top:0}
-.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(4,7,18,.82);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-top:1px solid rgba(255,255,255,.16);display:flex;justify-content:center;z-index:10}
-.tabs inner{display:flex;width:100%;max-width:480px}.tabs button{flex:1;background:none;color:#93A4C4;border-radius:0;padding:10px 2px calc(10px + env(safe-area-inset-bottom));font-size:12px}.tabs button.on{color:#2DD4BF}
-.page{display:none}.page.on{display:block}.quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{background:rgba(45,212,191,.14);color:#2DD4BF;border:1px solid rgba(45,212,191,.35)}
-.switch{display:flex;align-items:center;gap:8px}.switch input{width:auto;transform:scale(1.3);accent-color:#2DD4BF}
-textarea{width:100%;min-height:90px;border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:10px;background:rgba(255,255,255,.06);color:#E8EEF9}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;font-size:14px;color:#E8EEF9;background:#040712;background-image:radial-gradient(600px 400px at 15% -5%,rgba(34,211,238,.18),transparent 60%),radial-gradient(600px 420px at 90% 0%,rgba(52,211,153,.14),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(167,139,250,.14),transparent 60%);background-attachment:fixed;min-height:100vh;font-variant-numeric:tabular-nums}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:20px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 8px}.sub{color:#93A4C4;font-size:12px}
+.card{background:rgba(10,16,34,.94);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px;margin:0 0 12px}
+.hero{backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);text-align:center}
+.hero .label{color:#93A4C4;font-size:13px}.hero .amt{font-size:38px;font-weight:700;letter-spacing:-.5px;margin:4px 0;color:#2DD4BF;white-space:nowrap}.hero .amt.neg{color:#FDA4AF}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-size:14px;width:100%;text-align:left}
+.row b{white-space:nowrap}.muted{color:#93A4C4;font-size:12px}.pos{color:#34D399}.neg{color:#FDA4AF}
+button{border:0;border-radius:12px;padding:0 16px;min-height:48px;font-size:14px;font-weight:600;background:linear-gradient(135deg,#22D3EE,#2DD4BF);color:#04202A;cursor:pointer}
+button.sub2{background:rgba(255,255,255,.08);color:#E8EEF9;border:1px solid rgba(255,255,255,.16)}
+button.danger{background:transparent;color:#FDA4AF;border:1px solid rgba(253,164,175,.45);min-height:40px}
+button.small{min-height:40px;padding:0 12px;font-size:13px}
+button.rowbtn{background:none;color:#E8EEF9;font-weight:400;border-radius:0;padding:6px 0;min-height:44px}
+input,select,textarea{width:100%;min-height:46px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;font-size:16px;background:rgba(255,255,255,.06);color:#E8EEF9;color-scheme:dark}
+textarea{min-height:80px;font-size:13px}
+label{font-size:12px;color:#93A4C4;display:block;margin:8px 0 4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.item{border-top:1px solid rgba(255,255,255,.10);padding:10px 0}.item:first-of-type{border-top:0}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(4,7,18,.88);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-top:1px solid rgba(255,255,255,.16);display:flex;justify-content:center;z-index:10}
+.tabs .inner{display:flex;width:100%;max-width:480px}
+.tabs button{flex:1;background:none;color:#93A4C4;border-radius:0;min-height:52px;padding:8px 2px calc(8px + env(safe-area-inset-bottom));font-size:13px}
+.tabs button.on{color:#2DD4BF}
+.page{display:none}.page.on{display:block}
+.quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{background:rgba(45,212,191,.12);color:#2DD4BF;border:1px solid rgba(45,212,191,.35);min-height:44px}
+.switch{display:flex;align-items:center;gap:8px;font-size:13px;color:#E8EEF9}.switch input{width:auto;min-height:0;transform:scale(1.25);accent-color:#2DD4BF}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid rgba(253,164,175,.5);color:#FDA4AF;margin-left:6px}
+.badge.ok{border-color:rgba(52,211,153,.5);color:#34D399}
+.detail{border-top:1px solid rgba(255,255,255,.10);margin-top:4px;padding-top:4px}
+.banner{border:1px solid rgba(253,164,175,.5);color:#FDA4AF;border-radius:12px;padding:10px;margin:0 0 12px;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 </style></head><body><div class="wrap">
-<h1>使える現金</h1><div class="sub">Version 91 ・ 来月末まで</div>
+<h1>使える現金</h1><div class="sub">Version 92 ・ 今日から来月末まで</div>
+<div id="banner"></div>
+
 <section id="page-home" class="page on">
- <div class="card hero"><div class="label">あといくら使っていいか</div><div class="amt" id="hero">¥0</div>
- <div class="muted" id="horizon"></div><br><button onclick="checkUpdate()">残高・計算を更新</button>
- <div class="muted" id="updated"></div></div>
- <div class="card"><h2>検算</h2><div id="breakdown"></div></div>
- <div class="card"><h2>内訳（支払い）</h2><div id="payList"></div></div>
-</section>
-<section id="page-input" class="page">
+ <div class="card hero"><div class="label">使える現金<span id="dirtyBadge"></span></div>
+  <div class="amt" id="hero">¥0</div><div class="muted" id="horizon"></div>
+  <div class="actions" style="justify-content:center"><button onclick="manualRecalc()">残高・計算を更新</button></div>
+  <div class="muted" id="updated"></div></div>
+ <div class="card"><h2>内訳</h2><div id="summary"></div><div id="summaryDetail"></div></div>
+ <div class="card"><h2>次の支払い</h2><div id="nextPay"></div></div>
  <div class="card"><h2>クイック入力</h2><div class="quick" id="quick"></div>
- <label>カテゴリ</label><input id="qCat" value="食費">
- <label>金額</label><input id="qAmt" type="number" inputmode="numeric">
- <label>種類</label><select id="qType"><option value="expense">支出</option><option value="income">収入</option></select>
- <label class="switch"><input type="checkbox" id="qDeduct" checked> 口座残高にすぐ反映する</label><br>
- <button onclick="addQuick()">保存して再計算</button></div>
- <div class="card"><h2>履歴</h2><div id="history"></div></div>
+  <label>カテゴリ</label><input id="qCat" value="食費">
+  <div class="grid"><div><label>金額</label><input id="qAmt" type="number" inputmode="numeric"></div>
+  <div><label>支払い元</label><select id="qAccount"><option value="bank">銀行</option><option value="wallet">財布</option></select></div></div>
+  <div class="grid"><div><label>種類</label><select id="qType"><option value="expense">支出</option><option value="income">収入</option></select></div>
+  <div><label>記録の種類</label><select id="qKind"><option value="real">残高に反映</option><option value="memo">メモのみ</option></select></div></div>
+  <div class="actions"><button onclick="addQuick()">記録する</button></div>
+  <div class="muted">記録は即時保存。ホームの数字は更新ボタンで再計算。</div></div>
 </section>
-<section id="page-card" class="page">
- <div class="card"><h2>カード請求額</h2>
- <label>次回引き落とし額</label><input id="billAmt" type="number" inputmode="numeric">
- <label>引き落とし年月</label><input id="billYm" type="month">
- <label>引き落とし日</label><input id="billDay" type="number" min="1" max="31">
- <p class="muted">カード払い固定費がこの請求額に含まれている場合は、下の固定費でONにしてください。ONの分は二重に引きません。</p>
- <button onclick="saveCard()">保存して再計算</button></div>
- <div class="card"><h2>固定費・返済</h2><div id="fixedList"></div>
- <button class="sub2" onclick="addFixed()">＋ 固定費を追加</button> <button onclick="saveFixed()">保存して再計算</button></div>
- <div class="card"><h2>通勤交通費</h2>
- <label class="switch"><input type="checkbox" id="commuteOn"> 来月末までの平日分を自動計上</label>
- <label>往復金額</label><input id="commuteAmt" type="number" inputmode="numeric">
- <label>日数の手動調整（±日）</label><input id="commuteAdjust" type="number">
- <div class="muted" id="commuteInfo"></div><br><button onclick="saveCommute()">保存して再計算</button></div>
+
+<section id="page-input" class="page">
+ <div class="card"><h2>入出金</h2>
+  <label>名前</label><input id="tName" placeholder="例 臨時収入">
+  <div class="grid"><div><label>金額</label><input id="tAmt" type="number" inputmode="numeric"></div>
+  <div><label>日付</label><input id="tDate" type="date"></div></div>
+  <div class="grid"><div><label>種類</label><select id="tType"><option value="expense">支出</option><option value="income">収入</option></select></div>
+  <div><label>口座</label><select id="tAccount"><option value="bank">銀行</option><option value="wallet">財布</option></select></div></div>
+  <label>状態</label><select id="tStatus"><option value="done">実行済み（残高に反映）</option><option value="planned">予定（将来収支）</option></select>
+  <div class="actions"><button onclick="addTxForm()">保存</button></div></div>
+
+ <div class="card"><h2>銀行 → 財布</h2>
+  <label>金額</label><input id="trAmt" type="number" inputmode="numeric">
+  <label>向き</label><select id="trDir"><option value="bank-wallet">銀行 → 財布</option><option value="wallet-bank">財布 → 銀行</option></select>
+  <div class="actions"><button onclick="addTransfer()">移動する</button></div>
+  <div class="muted">合計は変わりません。</div></div>
+
+ <div class="card"><h2>残高補正</h2>
+  <div class="grid"><div><label>実際の銀行残高</label><input id="cBank" type="number" inputmode="numeric"></div>
+  <div><label>実際の財布残高</label><input id="cWallet" type="number" inputmode="numeric"></div></div>
+  <div class="actions"><button onclick="addCorrection()">補正する</button></div>
+  <div id="correctionHistory"></div></div>
+
+ <div class="card"><h2>カード請求</h2>
+  <div class="grid"><div><label>請求額</label><input id="billAmt" type="number" inputmode="numeric"></div>
+  <div><label>引き落とし日</label><input id="billDate" type="date"></div></div>
+  <label>請求額に含まれている固定費</label><div id="billIncluded"></div>
+  <div class="actions"><button onclick="saveBill()">保存</button></div>
+  <div class="muted">含まれる分は二重に引きません。</div></div>
+
+ <div class="card"><h2>予定</h2><div id="plannedList"></div></div>
+ <div class="card"><h2>履歴</h2><div id="historyList"></div></div>
 </section>
-<section id="page-assets" class="page">
- <div class="card"><h2>口座・残高</h2>
- <label>銀行口座</label><input id="bank" type="number" inputmode="numeric">
- <label>財布の中（現金）</label><input id="wallet" type="number" inputmode="numeric">
- <button onclick="saveAccounts()">保存して再計算</button></div>
+
+<section id="page-settings" class="page">
+ <div class="card"><h2>開始残高</h2>
+  <div class="grid"><div><label>銀行</label><input id="openBank" type="number" inputmode="numeric"></div>
+  <div><label>財布</label><input id="openWallet" type="number" inputmode="numeric"></div></div>
+  <div class="actions"><button onclick="saveOpening()">保存</button></div>
+  <div class="muted">通常の修正は入力タブの残高補正を使ってください。</div></div>
+
  <div class="card"><h2>収入</h2><div id="incomeList"></div>
- <button class="sub2" onclick="addIncome()">＋ 収入を追加</button> <button onclick="saveIncomes()">保存して再計算</button></div>
- <div class="card"><h2>NISA（表示のみ・計算に入れません）</h2><div id="nisaList"></div>
- <div class="row"><span>合計評価額</span><b id="nisaTotal">¥0</b></div>
- <button class="sub2" onclick="addNisa()">＋ ファンドを追加</button> <button onclick="saveNisa()">保存</button></div>
+  <div class="actions"><button class="sub2" onclick="addTemplate('incomes')">＋ 追加</button>
+  <button onclick="saveTemplates()">保存</button></div></div>
+
+ <div class="card"><h2>固定費</h2><div id="fixedList"></div>
+  <div class="actions"><button class="sub2" onclick="addTemplate('fixed')">＋ 追加</button>
+  <button onclick="saveTemplates()">保存</button></div></div>
+
+ <div class="card"><h2>通勤交通費</h2>
+  <label class="switch"><input type="checkbox" id="commuteOn"> 平日分を計上</label>
+  <div class="grid"><div><label>1日あたり</label><input id="commuteAmt" type="number" inputmode="numeric"></div>
+  <div><label>日数調整（±）</label><input id="commuteAdjust" type="number"></div></div>
+  <label>休み（1行に1日、例 2027-01-04）</label><textarea id="commuteHolidays"></textarea>
+  <div class="actions"><button onclick="saveCommute()">保存</button></div></div>
+
+ <div class="card"><h2>NISA（表示のみ）</h2><div id="nisaList"></div>
+  <div class="row"><span>合計評価額</span><b id="nisaTotal">¥0</b></div>
+  <div class="actions"><button class="sub2" onclick="addNisa()">＋ 追加</button>
+  <button onclick="saveNisa()">保存</button></div></div>
+
  <div class="card"><h2>データ管理</h2>
- <button class="sub2" onclick="exportData()">JSONを書き出す</button>
- <label>書き出し／読み込み用JSON</label><textarea id="jsonBox"></textarea><br>
- <button onclick="importData()">JSONを読み込む</button>
- <p class="muted">読み込み前に現在のデータを自動バックアップします。</p></div>
+  <div class="actions"><button class="sub2" onclick="exportData()">JSONを書き出す</button>
+  <button class="sub2" onclick="checkAppUpdate()">アプリ更新を確認</button></div>
+  <label>JSON</label><textarea id="jsonBox"></textarea>
+  <div class="actions"><button onclick="importData()">JSONを読み込む</button></div>
+  <label>バックアップ</label><div id="backupList"></div></div>
 </section>
 </div>
-<nav class="tabs"><inner>
+
+<nav class="tabs"><div class="inner">
 <button data-p="home" class="on" onclick="tab('home',this)">ホーム</button>
-<button data-p="input" onclick="tab('input',this)">入力・履歴</button>
-<button data-p="card" onclick="tab('card',this)">カード・固定費</button>
-<button data-p="assets" onclick="tab('assets',this)">資産・設定</button>
-</inner></nav>
+<button data-p="input" onclick="tab('input',this)">入力</button>
+<button data-p="settings" onclick="tab('settings',this)">設定</button>
+</div></nav>
+
 <script>
 "use strict";
-/* 使える現金 = 残高 + 来月末までの収入 - 来月末までの支払い。NISAは含めない。 */
+/* 使える現金 = 現在残高(台帳) + 今日〜来月末の予定収入 - 同期間の予定支払い。
+   NISA・生活費見込みは含めない。明細取り込み・自動判定なし。 */
 const KEY="kakei-v4";
 const $=id=>document.getElementById(id);
-const yen=n=>"¥"+Math.round(n).toLocaleString("ja-JP");
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function emptyState(){return{v90:true,bank:0,wallet:0,
- incomes:[{id:uid(),name:"給与",amount:0,day:10,type:"monthly",months:[]},
-          {id:uid(),name:"同棲家賃分",amount:0,day:1,type:"monthly",months:[]},
-          {id:uid(),name:"ボーナス",amount:0,day:18,type:"bonus",months:[7,12]}],
+const yen=n=>"¥"+Math.round(+n||0).toLocaleString("ja-JP");
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pad(n){return String(n).padStart(2,"0")}
+function dstr(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function todayStr(){return dstr(new Date())}
+function parseDate(s){const[a,b,c]=String(s).split("-").map(Number);return new Date(a,(b||1)-1,c||1)}
+function horizonStr(today=todayStr()){const d=parseDate(today);return dstr(new Date(d.getFullYear(),d.getMonth()+2,0))}
+function occDate(day,y,m){const last=new Date(y,m+1,0).getDate();return dstr(new Date(y,m,Math.min(day>=99?last:(+day||1),last)))}
+
+function emptyState(){return{schemaVersion:2,
+ opening:{bank:0,wallet:0,date:todayStr()},
+ incomes:[{id:"inc-salary",name:"給与",amount:0,day:10,type:"monthly",months:[],active:true},
+          {id:"inc-rent",name:"同棲家賃分",amount:0,day:1,type:"monthly",months:[],active:true},
+          {id:"inc-bonus",name:"ボーナス",amount:0,day:18,type:"bonus",months:[7,12],active:true}],
  fixed:[["家賃",99,"bank"],["食費",1,"bank"],["奨学金",27,"bank"],["ジム",26,"card"],["携帯",26,"card"],["オルカン積立",26,"card"],["電気",27,"card"]]
-   .map(x=>({id:uid(),name:x[0],amount:0,day:x[1],pay:x[2],included:false})),
- bill:{amount:0,ym:"",day:26},nisa:[],commute:{on:false,amount:0,adjust:0},history:[],
- quickCats:["食費","日用品","交際費","交通費","臨時収入"]}}
-function migrate(old){
- const s=emptyState();
- if(old.accounts){s.bank=+old.accounts[0]?.balance||0;s.wallet=+old.accounts[1]?.balance||0}
- if(Array.isArray(old.incomes)&&old.incomes.length)s.incomes=old.incomes.map(i=>({id:i.id||uid(),name:i.name||"",amount:+i.amount||0,day:+i.day||1,type:i.freq==="bonus"?"bonus":"monthly",months:i.months||[]}));
- const bill=(old.bills||[]).filter(b=>!b.paid).sort((a,b)=>String(a.debit).localeCompare(String(b.debit)))[0];
- if(bill)s.bill={amount:+bill.amount||0,ym:bill.debit||"",day:26};
- if(Array.isArray(old.fixed)&&old.fixed.length)s.fixed=old.fixed.map(f=>({id:f.id||uid(),name:f.name||"",amount:+f.amount||0,day:+f.day||1,pay:f.pay==="card"?"card":"bank",included:!!(bill&&bill.includedFixed&&bill.includedFixed[f.id])}));
- if(old.scholar&&+old.scholar.monthly&&!s.fixed.some(f=>f.name.includes("奨学金")))
-   s.fixed.push({id:uid(),name:"奨学金",amount:+old.scholar.monthly,day:+old.scholar.day||27,pay:"bank",included:false});
- if(Array.isArray(old.nisa))s.nisa=old.nisa.map(n=>({id:n.id||uid(),name:n.name||"",value:+n.value||0}));
- if(old.transport)s.commute={on:!!old.transport.on,amount:(+old.transport.fare||0)*2,adjust:0};
- if(Array.isArray(old.quickCats)&&old.quickCats.length)s.quickCats=old.quickCats;
+   .map((x,i)=>({id:"fx-"+i,name:x[0],amount:0,day:x[1],pay:x[2],active:true})),
+ transactions:[],nisa:[],commute:{on:false,amount:0,adjust:0,holidays:[]},
+ quickCats:["食費","日用品","交際費","交通費","臨時収入"],
+ snapshot:null,migrationNote:"",legacy:null}}
+
+/* --- バックアップ（複数世代、上書きしない） --- */
+function backupRaw(raw,label){
+ try{const k="kakei-v4-backup-"+new Date().toISOString().replace(/[:.]/g,"-")+(label?"-"+label:"");
+  localStorage.setItem(k,raw);
+  const keys=[];for(let i=0;i<localStorage.length;i++){const x=localStorage.key(i);if(x&&x.startsWith("kakei-v4-backup-"))keys.push(x)}
+  keys.sort();while(keys.length>5){localStorage.removeItem(keys.shift())}
+  return k}catch(e){return null}}
+function backupKeys(){const out=[];try{for(let i=0;i<localStorage.length;i++){const x=localStorage.key(i);if(x&&x.startsWith("kakei-v4-backup-"))out.push(x)}}catch(e){}return out.sort().reverse()}
+
+/* --- 予定生成：決定的IDで重複防止。実行済みは再生成しない --- */
+function ensurePlanned(s,today=todayStr()){
+ const horizon=horizonStr(today);const d0=parseDate(today);
+ const add=(tpl,kind)=>{
+  if(!tpl.active||!(+tpl.amount>0))return;
+  for(let i=0;i<2;i++){const y=d0.getFullYear(),m=d0.getMonth()+i;
+   const yy=y+Math.floor(m/12),mm=((m%12)+12)%12;
+   if(tpl.type==="bonus"&&!(tpl.months||[]).includes(mm+1))continue;
+   const date=occDate(tpl.day,yy,mm);
+   if(date<today||date>horizon)continue;
+   const id="tpl:"+tpl.id+":"+yy+"-"+pad(mm+1);
+   const ex=s.transactions.find(t=>t.id===id);
+   if(ex){if(ex.status==="planned"){ex.amount=+tpl.amount;ex.name=tpl.name;ex.date=date;
+     ex.account=kind==="income"?"bank":(tpl.pay==="card"?"card":"bank")}continue}
+   s.transactions.push({id,kind,name:tpl.name,amount:+tpl.amount,date,
+     account:kind==="income"?"bank":(tpl.pay==="card"?"card":"bank"),
+     status:"planned",source:"template",templateId:tpl.id})}};
+ (s.incomes||[]).forEach(t=>add(t,"income"));
+ (s.fixed||[]).forEach(t=>add(t,"expense"));
+ /* 無効化・削除されたテンプレートの将来予定は取消 */
+ const alive=new Set([...(s.incomes||[]),...(s.fixed||[])].filter(t=>t.active&&+t.amount>0).map(t=>t.id));
+ s.transactions.forEach(t=>{if(t.source==="template"&&t.status==="planned"&&!alive.has(t.templateId))t.status="cancelled"});
  return s}
-let state;
-try{const raw=localStorage.getItem(KEY);const parsed=raw?JSON.parse(raw):null;
- if(parsed&&parsed.v90)state=Object.assign(emptyState(),parsed);
- else if(parsed){localStorage.setItem("kakei-v4-pre-v90-backup",raw);state=migrate(parsed);save()}
- else state=emptyState();
-}catch(e){state=emptyState()}
-function save(){localStorage.setItem(KEY,JSON.stringify(state))}
-function horizonDate(today=new Date()){return new Date(today.getFullYear(),today.getMonth()+2,0)}
-function occDates(day,today,horizon,months){
- const out=[];let y=today.getFullYear(),m=today.getMonth();
- for(let i=0;i<3;i++){const last=new Date(y,m+1,0).getDate();const d=new Date(y,m,Math.min(day>=99?last:day,last));
-  if(d>today&&d<=horizon&&(!months||months.includes(m+1)))out.push(d);
-  m++;if(m>11){m=0;y++}}return out}
-function calc(today=new Date()){
- const horizon=horizonDate(today);const balance=(+state.bank||0)+(+state.wallet||0);
- let income=0;const incomeLines=[];
- state.incomes.forEach(i=>{const n=occDates(+i.day||1,today,horizon,i.type==="bonus"?(i.months||[]):null).length;
-  if(n&&+i.amount){income+=n*i.amount;incomeLines.push({name:i.name+" ×"+n,amount:n*i.amount})}});
- let payments=0;const payLines=[];let billCounted=false;
- if(+state.bill.amount>0&&state.bill.ym){const[y,m]=state.bill.ym.split("-").map(Number);
-  const d=new Date(y,m-1,Math.min(+state.bill.day||26,new Date(y,m,0).getDate()));
-  if(d>today&&d<=horizon){billCounted=true;payments+=+state.bill.amount;payLines.push({name:"カード請求額",amount:+state.bill.amount})}}
- state.fixed.forEach(f=>{let n=occDates(+f.day||1,today,horizon,null).length;
-  if(f.pay==="card"&&f.included&&billCounted&&n>0)n-=1;
-  if(n&&+f.amount){payments+=n*f.amount;payLines.push({name:f.name+" ×"+n,amount:n*f.amount})}});
- let commuteDays=0;
- if(state.commute.on&&+state.commute.amount>0){const d=new Date(today);d.setDate(d.getDate()+1);
-  while(d<=horizon){if(d.getDay()>0&&d.getDay()<6)commuteDays++;d.setDate(d.getDate()+1)}
-  commuteDays=Math.max(0,commuteDays+(+state.commute.adjust||0));
-  if(commuteDays){const a=commuteDays*state.commute.amount;payments+=a;payLines.push({name:"通勤交通費 "+commuteDays+"日",amount:a})}}
+
+/* --- 残高：開始残高 + 実行済み台帳。メモ・予定・取消は影響しない --- */
+function balances(s){
+ let bank=+s.opening.bank||0,wallet=+s.opening.wallet||0;
+ s.transactions.forEach(t=>{if(t.status!=="done"||t.kind==="memo")return;
+  if(t.kind==="transfer"){if(t.account==="bank"){bank-=t.amount;wallet+=t.amount}else{wallet-=t.amount;bank+=t.amount}return}
+  const sign=(t.kind==="income")?1:-1; /* expense / cardBill / correction(符号付き金額) */
+  const amt=t.kind==="correction"?t.amount:sign*Math.abs(t.amount);
+  if(t.account==="wallet")wallet+=amt;else bank+=amt});
+ return{bank,wallet,total:bank+wallet}}
+
+/* --- 計算エンジン（単一の純関数） --- */
+function compute(s,today=todayStr()){
+ const horizon=horizonStr(today);const bal=balances(s);
+ const planned=s.transactions.filter(t=>t.status==="planned"&&t.date<=horizon&&t.kind!=="memo");
+ /* カード請求に含まれる固定費：請求日以前で最も近い予定1件を除外 */
+ const excluded=new Set();
+ s.transactions.filter(t=>t.kind==="cardBill"&&(t.status==="planned"||t.status==="done")).forEach(bill=>{
+  (bill.includedTemplateIds||[]).forEach(tid=>{
+   const cands=planned.filter(t=>t.templateId===tid&&t.date<=bill.date&&!excluded.has(t.id))
+     .sort((a,b)=>b.date.localeCompare(a.date));
+   if(cands[0])excluded.add(cands[0].id)})});
+ let income=0,payments=0;const incomeLines=[],payLines=[];
+ planned.forEach(t=>{if(excluded.has(t.id))return;
+  if(t.kind==="income"){income+=t.amount;incomeLines.push({id:t.id,name:t.name,date:t.date,amount:t.amount})}
+  else if(t.kind==="expense"||t.kind==="cardBill"){payments+=t.amount;
+   payLines.push({id:t.id,name:t.kind==="cardBill"?"カード請求":t.name,date:t.date,amount:t.amount})}});
+ /* 通勤：今日〜来月末の平日 - 休み ± 調整 */
+ let commuteDays=0,commuteAmt=0;
+ if(s.commute&&s.commute.on&&+s.commute.amount>0){
+  const hol=new Set(s.commute.holidays||[]);const d=parseDate(today),end=parseDate(horizon);
+  while(d<=end){if(d.getDay()>0&&d.getDay()<6&&!hol.has(dstr(d)))commuteDays++;d.setDate(d.getDate()+1)}
+  commuteDays=Math.max(0,commuteDays+(+s.commute.adjust||0));
+  commuteAmt=commuteDays*(+s.commute.amount);
+  if(commuteAmt){payments+=commuteAmt;payLines.push({id:"commute",name:"通勤交通費 "+commuteDays+"日",date:horizon,amount:commuteAmt})}}
+ incomeLines.sort((a,b)=>a.date.localeCompare(b.date));
  payLines.sort((a,b)=>b.amount-a.amount);
- return{balance,income,payments,hero:balance+income-payments,horizon,incomeLines,payLines,commuteDays,billCounted}}
-function recalc(manual){
- const r=calc();const h=$("hero");h.textContent=yen(r.hero);h.className="amt"+(r.hero<0?" neg":"");
- $("horizon").textContent="来月末（"+r.horizon.getFullYear()+"/"+(r.horizon.getMonth()+1)+"/"+r.horizon.getDate()+"）まで";
- $("breakdown").innerHTML=
-  `<div class="row"><span>現在の残高（銀行＋財布）</span><b>${yen(r.balance)}</b></div>`+
-  r.incomeLines.map(x=>`<div class="row"><span>＋ ${esc(x.name)}</span><b class="pos">${yen(x.amount)}</b></div>`).join("")+
-  `<div class="row"><span>＋ 収入 合計</span><b class="pos">${yen(r.income)}</b></div>`+
-  `<div class="row"><span>− 支払い 合計</span><b class="neg">${yen(r.payments)}</b></div>`+
-  `<div class="row"><span>＝ あといくら使っていいか</span><b>${yen(r.hero)}</b></div>`;
- $("payList").innerHTML=r.payLines.length?r.payLines.map(x=>`<div class="row"><span>${esc(x.name)}</span><b>${yen(x.amount)}</b></div>`).join(""):'<div class="muted">支払いはありません</div>';
- $("commuteInfo").textContent=state.commute.on?("平日 "+r.commuteDays+"日分を計上中"):"";
- if(manual)$("updated").textContent="更新："+new Date().toLocaleString("ja-JP");
- renderNisaTotal()}
-function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function tab(p,btn){document.querySelectorAll(".page").forEach(x=>x.classList.remove("on"));$("page-"+p).classList.add("on");
- document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===btn));window.scrollTo(0,0)}
-function render(){
- $("bank").value=state.bank||"";$("wallet").value=state.wallet||"";
- $("billAmt").value=state.bill.amount||"";$("billYm").value=state.bill.ym||"";$("billDay").value=state.bill.day||26;
- $("commuteOn").checked=!!state.commute.on;$("commuteAmt").value=state.commute.amount||"";$("commuteAdjust").value=state.commute.adjust||0;
- $("quick").innerHTML=state.quickCats.map(c=>`<button onclick="document.getElementById('qCat').value='${esc(c)}'">${esc(c)}</button>`).join("");
- $("history").innerHTML=state.history.length?state.history.slice().reverse().map(h=>
-  `<div class="row"><span>${esc(h.date)} ${esc(h.cat)}</span><b class="${h.type==="income"?"pos":"neg"}">${h.type==="income"?"+":"−"}${yen(h.amount)}</b></div>`).join("")
-  :'<div class="muted">まだ記録がありません</div>';
- $("fixedList").innerHTML=state.fixed.map((f,i)=>`<div class="item" data-fixed="${i}">
-  <div class="grid3"><input class="f-name" value="${esc(f.name)}" placeholder="名前">
-  <input class="f-amt" type="number" value="${f.amount||""}" placeholder="金額">
-  <input class="f-day" type="number" value="${f.day}" title="支払日（99=月末）"></div>
-  <div class="grid"><select class="f-pay"><option value="bank" ${f.pay==="bank"?"selected":""}>銀行払い</option>
-  <option value="card" ${f.pay==="card"?"selected":""}>カード払い</option></select>
-  <label class="switch"><input type="checkbox" class="f-inc" ${f.included?"checked":""}> 請求額に含まれている</label></div>
-  <button class="danger" onclick="delFixed(${i})">削除</button></div>`).join("");
- $("incomeList").innerHTML=state.incomes.map((x,i)=>`<div class="item" data-inc="${i}">
-  <div class="grid3"><input class="i-name" value="${esc(x.name)}"><input class="i-amt" type="number" value="${x.amount||""}">
-  <input class="i-day" type="number" value="${x.day}"></div>
-  <div class="grid"><select class="i-type"><option value="monthly" ${x.type==="monthly"?"selected":""}>毎月</option>
-  <option value="bonus" ${x.type==="bonus"?"selected":""}>ボーナス（年2回）</option></select>
-  <input class="i-months" value="${(x.months||[]).join(",")}" placeholder="支給月 例 7,12"></div>
-  <button class="danger" onclick="delIncome(${i})">削除</button></div>`).join("");
+ const next=[...planned.filter(t=>(t.kind==="expense"||t.kind==="cardBill")&&!excluded.has(t.id))]
+   .sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3)
+   .map(t=>({id:t.id,name:t.kind==="cardBill"?"カード請求":t.name,date:t.date,amount:t.amount}));
+ return{balance:bal.total,bank:bal.bank,wallet:bal.wallet,income,payments,
+  hero:bal.total+income-payments,horizon,incomeLines,payLines,next,commuteDays,excluded:[...excluded]}}
+
+/* --- 重複防止つき追加 --- */
+function dedupeKey(t){return[t.kind,t.name,t.amount,t.date,t.account,t.status].join("|")}
+function addTransaction(s,t){
+ t.id=t.id||uid();t.date=t.date||todayStr();
+ if(s.transactions.some(x=>x.id===t.id))return false;
+ if(!t.templateId&&t.source!=="correction"&&
+    s.transactions.some(x=>x.status!=="cancelled"&&dedupeKey(x)===dedupeKey(t)))return false;
+ s.transactions.push(t);return true}
+function markDone(s,id){const t=s.transactions.find(x=>x.id===id);
+ if(!t||t.status!=="planned")return false;
+ t.status="done";t.doneDate=todayStr();
+ if(t.kind==="expense"&&t.account==="card")t.account="bank"; /* カード固定費の実績化=銀行から */
+ return true}
+
+/* --- 移行（旧形式 / V90形式 → schemaVersion 2）。冪等 --- */
+function migrateToV2(old,today=todayStr()){
+ if(old&&old.schemaVersion===2)return old;
+ const s=emptyState();s.legacy=old;
+ if(old.v90){ /* V90/V91形式 */
+  s.opening={bank:+old.bank||0,wallet:+old.wallet||0,date:today};
+  if(old.incomes?.length)s.incomes=old.incomes.map(i=>({id:i.id||uid(),name:i.name||"",amount:+i.amount||0,day:+i.day||1,type:i.type==="bonus"?"bonus":"monthly",months:i.months||[],active:true}));
+  if(old.fixed?.length)s.fixed=old.fixed.map(f=>({id:f.id||uid(),name:f.name||"",amount:+f.amount||0,day:+f.day||1,pay:f.pay==="card"?"card":"bank",active:true,_included:!!f.included}));
+  if(old.bill&&+old.bill.amount>0&&old.bill.ym){
+   const[y,m]=old.bill.ym.split("-").map(Number);
+   s.transactions.push({id:"bill:"+old.bill.ym,kind:"cardBill",name:"カード請求",amount:+old.bill.amount,
+    date:occDate(+old.bill.day||26,y,m-1),account:"bank",status:"planned",source:"bill",
+    includedTemplateIds:s.fixed.filter(f=>f._included).map(f=>f.id)})}
+  s.fixed.forEach(f=>delete f._included);
+  if(Array.isArray(old.nisa))s.nisa=old.nisa.map(n=>({id:n.id||uid(),name:n.name||"",value:+n.value||0}));
+  if(old.commute)s.commute={on:!!old.commute.on,amount:+old.commute.amount||0,adjust:+old.commute.adjust||0,holidays:old.commute.holidays||[]};
+  (old.history||[]).forEach(h=>s.transactions.push({id:h.id||uid(),kind:"memo",name:h.cat||"",amount:+h.amount||0,
+   date:h.date||today,account:"bank",status:"done",source:"quick",memoType:h.type||"expense"}));
+  if(old.quickCats?.length)s.quickCats=old.quickCats;
+ }else{ /* 旧形式（V88以前） */
+  if(old.accounts){s.opening={bank:+old.accounts[0]?.balance||0,wallet:+old.accounts[1]?.balance||0,date:today}}
+  if(old.incomes?.length)s.incomes=old.incomes.map(i=>({id:i.id||uid(),name:i.name||"",amount:+i.amount||0,day:+i.day||1,type:i.freq==="bonus"?"bonus":"monthly",months:i.months||[],active:true}));
+  const bill=(old.bills||[]).filter(b=>!b.paid).sort((a,b)=>String(a.debit).localeCompare(String(b.debit)))[0];
+  if(old.fixed?.length)s.fixed=old.fixed.map(f=>({id:f.id||uid(),name:f.name||"",amount:+f.amount||0,day:+f.day||1,pay:f.pay==="card"?"card":"bank",active:true}));
+  if(old.scholar&&+old.scholar.monthly&&!s.fixed.some(f=>f.name.includes("奨学金")))
+   s.fixed.push({id:"fx-scholar",name:"奨学金",amount:+old.scholar.monthly,day:+old.scholar.day||27,pay:"bank",active:true});
+  if(bill&&+bill.amount>0){const[y,m]=String(bill.debit).split("-").map(Number);
+   s.transactions.push({id:"bill:"+bill.debit,kind:"cardBill",name:"カード請求",amount:+bill.amount,
+    date:occDate(26,y,(m||1)-1),account:"bank",status:"planned",source:"bill",
+    includedTemplateIds:Object.keys(bill.includedFixed||{}).filter(k=>bill.includedFixed[k])})}
+  if(Array.isArray(old.nisa))s.nisa=old.nisa.map(n=>({id:n.id||uid(),name:n.name||"",value:+n.value||0}));
+  if(old.transport)s.commute={on:!!old.transport.on,amount:(+old.transport.fare||0)*2,adjust:0,holidays:old.transport.off||[]};
+  if(old.quickCats?.length)s.quickCats=old.quickCats;
+ }
+ ensurePlanned(s,today);
+ return s}
+
+/* --- 状態ロード：パース失敗時は上書きしない --- */
+let state,loadError="";
+try{const raw=localStorage.getItem(KEY);
+ if(!raw){state=emptyState();ensurePlanned(state)}
+ else{const parsed=JSON.parse(raw);
+  if(parsed.schemaVersion===2){state=Object.assign(emptyState(),parsed);ensurePlanned(state)}
+  else{backupRaw(raw,"pre-v92");state=migrateToV2(parsed);
+   state.migrationNote="V92へ移行しました。移行前データはバックアップに残っています。当日分の予定を含むため、数字が前と変わる場合があります。";
+   localStorage.setItem(KEY,JSON.stringify(state))}}
+}catch(e){loadError="保存データが読めませんでした。上書きせず停止しています。設定のバックアップから復元してください。";
+ state=emptyState()}
+function save(){if(loadError)return;localStorage.setItem(KEY,JSON.stringify(state));renderDirty()}
+/* スナップショット：更新ボタンでのみ再計算 */
+function stateHash(s){const c=Object.assign({},s);delete c.snapshot;return JSON.stringify(c)}
+function manualRecalc(){ensurePlanned(state);const r=compute(state);
+ state.snapshot={at:new Date().toLocaleString("ja-JP"),hash:stateHash(state),result:r};
+ save();renderHome()}
+function isDirty(){return !state.snapshot||state.snapshot.hash!==stateHash(state)}
+function renderDirty(){const b=$("dirtyBadge");if(b)b.innerHTML=isDirty()?'<span class="badge">未更新</span>':'<span class="badge ok">最新</span>'}
+
+/* --- 描画 --- */
+let openDetail="";
+function renderHome(){
+ if(!state.snapshot)manualRecalcSilent();
+ const r=state.snapshot.result;
+ $("hero").textContent=yen(r.hero);$("hero").className="amt"+(r.hero<0?" neg":"");
+ $("horizon").textContent="来月末（"+r.horizon.replace(/-/g,"/")+"）まで";
+ $("updated").textContent="最終更新："+state.snapshot.at;renderDirty();
+ $("banner").innerHTML=(loadError?'<div class="banner">'+esc(loadError)+"</div>":"")+
+  (state.migrationNote?'<div class="banner" style="border-color:rgba(45,212,191,.5);color:#2DD4BF">'+esc(state.migrationNote)+"</div>":"");
+ const row=(key,label,val,cls)=>`<button class="row rowbtn" onclick="toggleDetail('${key}')"><span>${label}</span><b class="${cls||""}">${yen(val)}</b></button>`;
+ $("summary").innerHTML=row("balance","現在残高",r.balance)+row("income","将来収入",r.income,"pos")+
+  row("payments","将来支払い",r.payments,"neg")+
+  `<div class="row"><span>使える現金</span><b>${yen(r.hero)}</b></div>`;
+ let det="";
+ if(openDetail==="balance")det=`<div class="row"><span>銀行</span><b>${yen(r.bank)}</b></div><div class="row"><span>財布</span><b>${yen(r.wallet)}</b></div>`;
+ if(openDetail==="income")det=r.incomeLines.map(x=>`<button class="row rowbtn" onclick="goEdit('settings')"><span>${esc(x.date.slice(5))} ${esc(x.name)}</span><b class="pos">${yen(x.amount)}</b></button>`).join("")||'<div class="muted">なし</div>';
+ if(openDetail==="payments")det=r.payLines.map(x=>`<button class="row rowbtn" onclick="goEdit('input')"><span>${esc(x.date.slice(5))} ${esc(x.name)}</span><b>${yen(x.amount)}</b></button>`).join("")||'<div class="muted">なし</div>';
+ $("summaryDetail").innerHTML=det?'<div class="detail">'+det+"</div>":"";
+ $("nextPay").innerHTML=r.next.length?r.next.map(x=>`<div class="row"><span>${esc(x.date.slice(5))} ${esc(x.name)}</span><b>${yen(x.amount)}</b></div>`).join(""):'<div class="muted">予定なし</div>';
+ $("quick").innerHTML=state.quickCats.map(c=>`<button onclick="document.getElementById('qCat').value='${esc(c)}'">${esc(c)}</button>`).join("")}
+function manualRecalcSilent(){ensurePlanned(state);state.snapshot={at:new Date().toLocaleString("ja-JP"),hash:stateHash(state),result:compute(state)}}
+function toggleDetail(k){openDetail=openDetail===k?"":k;renderHome()}
+function goEdit(p){tab(p,document.querySelector(`[data-p="${p}"]`))}
+function tab(p,btn){document.querySelectorAll(".page").forEach(x=>x.classList.remove("on"));
+ $("page-"+p).classList.add("on");
+ document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===btn));
+ if(typeof window!=="undefined"&&window.scrollTo)window.scrollTo(0,0);renderAll()}
+
+function txRow(t,actions){
+ const sign=t.kind==="income"||t.memoType==="income"?"+":(t.kind==="correction"?(t.amount>=0?"+":"−"):"−");
+ const amt=t.kind==="correction"?Math.abs(t.amount):t.amount;
+ return `<div class="item"><div class="row"><span>${esc(t.date.slice(5))} ${esc(t.name)}${t.kind==="memo"?' <span class="muted">メモ</span>':""}${t.kind==="transfer"?' <span class="muted">移動</span>':""}</span><b>${sign}${yen(amt)}</b></div>${actions||""}</div>`}
+function renderInput(){
+ $("tDate").value=$("tDate").value||todayStr();
+ const planned=state.transactions.filter(t=>t.status==="planned").sort((a,b)=>a.date.localeCompare(b.date));
+ $("plannedList").innerHTML=planned.length?planned.map(t=>txRow(t,
+  `<div class="actions"><button class="small" onclick="doneTx('${t.id}')">実行済みにする</button>
+   <button class="danger small" onclick="cancelTx('${t.id}')">取消</button></div>`)).join(""):'<div class="muted">予定なし</div>';
+ const hist=state.transactions.filter(t=>t.status!=="planned").sort((a,b)=>b.date.localeCompare(a.date)).slice(0,50);
+ $("historyList").innerHTML=hist.length?hist.map(t=>txRow(t)+
+  (t.status==="cancelled"?'<div class="muted">取消</div>':"")).join(""):'<div class="muted">履歴なし</div>';
+ const corr=state.transactions.filter(t=>t.kind==="correction").sort((a,b)=>b.date.localeCompare(a.date));
+ $("correctionHistory").innerHTML=corr.length?'<label>補正履歴</label>'+corr.map(t=>txRow(t)).join(""):"";
+ const bill=state.transactions.find(t=>t.kind==="cardBill"&&t.status==="planned");
+ if(bill){$("billAmt").value=bill.amount;$("billDate").value=bill.date}
+ $("billIncluded").innerHTML=state.fixed.filter(f=>f.pay==="card").map(f=>
+  `<label class="switch"><input type="checkbox" class="bill-inc" value="${esc(f.id)}" ${bill&&(bill.includedTemplateIds||[]).includes(f.id)?"checked":""}> ${esc(f.name)}</label>`).join("")||'<div class="muted">カード固定費なし</div>'}
+function renderSettings(){
+ $("openBank").value=state.opening.bank||"";$("openWallet").value=state.opening.wallet||"";
+ const tplRow=(t,i,kind)=>`<div class="item" data-${kind}="${i}">
+  <div class="grid3"><input class="m-name" value="${esc(t.name)}" placeholder="名前">
+  <input class="m-amt" type="number" value="${t.amount||""}" placeholder="金額">
+  <input class="m-day" type="number" value="${t.day}" title="日（99=月末）"></div>
+  ${kind==="inc"?`<div class="grid"><select class="m-type"><option value="monthly" ${t.type==="monthly"?"selected":""}>毎月</option><option value="bonus" ${t.type==="bonus"?"selected":""}>ボーナス</option></select>
+   <input class="m-months" value="${(t.months||[]).join(",")}" placeholder="支給月 例 7,12"></div>`
+  :`<select class="m-pay"><option value="bank" ${t.pay==="bank"?"selected":""}>銀行払い</option><option value="card" ${t.pay==="card"?"selected":""}>カード払い</option></select>`}
+  <label class="switch"><input type="checkbox" class="m-active" ${t.active?"checked":""}> 有効</label>
+  <button class="danger small" onclick="delTemplate('${kind}',${i})">削除</button></div>`;
+ $("incomeList").innerHTML=state.incomes.map((t,i)=>tplRow(t,i,"inc")).join("");
+ $("fixedList").innerHTML=state.fixed.map((t,i)=>tplRow(t,i,"fx")).join("");
+ $("commuteOn").checked=!!state.commute.on;$("commuteAmt").value=state.commute.amount||"";
+ $("commuteAdjust").value=state.commute.adjust||0;
+ $("commuteHolidays").value=(state.commute.holidays||[]).join("\n");
  $("nisaList").innerHTML=state.nisa.map((n,i)=>`<div class="item"><div class="grid">
   <input class="n-name" value="${esc(n.name)}" placeholder="ファンド名">
   <input class="n-val" type="number" value="${n.value||""}" placeholder="評価額"></div>
-  <button class="danger" onclick="delNisa(${i})">削除</button></div>`).join("")||'<div class="muted">未登録</div>';
- renderNisaTotal()}
-function renderNisaTotal(){$("nisaTotal").textContent=yen(state.nisa.reduce((a,n)=>a+(+n.value||0),0))}
-function saveAccounts(){state.bank=+$("bank").value||0;state.wallet=+$("wallet").value||0;save();recalc(true)}
-function saveCard(){state.bill={amount:+$("billAmt").value||0,ym:$("billYm").value,day:+$("billDay").value||26};save();recalc(true)}
-function collectFixed(){document.querySelectorAll("[data-fixed]").forEach((el,i)=>{const f=state.fixed[i];if(!f)return;
- f.name=el.querySelector(".f-name").value;f.amount=+el.querySelector(".f-amt").value||0;
- f.day=+el.querySelector(".f-day").value||1;f.pay=el.querySelector(".f-pay").value;f.included=el.querySelector(".f-inc").checked})}
-function saveFixed(){collectFixed();save();recalc(true)}
-function addFixed(){collectFixed();state.fixed.push({id:uid(),name:"",amount:0,day:1,pay:"bank",included:false});render()}
-function delFixed(i){collectFixed();state.fixed.splice(i,1);render()}
-function collectIncomes(){document.querySelectorAll("[data-inc]").forEach((el,i)=>{const x=state.incomes[i];if(!x)return;
- x.name=el.querySelector(".i-name").value;x.amount=+el.querySelector(".i-amt").value||0;x.day=+el.querySelector(".i-day").value||1;
- x.type=el.querySelector(".i-type").value;x.months=el.querySelector(".i-months").value.split(",").map(v=>+v).filter(v=>v>=1&&v<=12)})}
-function saveIncomes(){collectIncomes();save();recalc(true)}
-function addIncome(){collectIncomes();state.incomes.push({id:uid(),name:"",amount:0,day:1,type:"monthly",months:[]});render()}
-function delIncome(i){collectIncomes();state.incomes.splice(i,1);render()}
+  <button class="danger small" onclick="delNisa(${i})">削除</button></div>`).join("")||'<div class="muted">未登録</div>';
+ $("nisaTotal").textContent=yen(state.nisa.reduce((a,n)=>a+(+n.value||0),0));
+ $("backupList").innerHTML=backupKeys().map(k=>`<div class="row"><span class="muted">${esc(k.replace("kakei-v4-backup-",""))}</span><button class="sub2 small" onclick="restoreBackup('${esc(k)}')">戻す</button></div>`).join("")||'<div class="muted">なし</div>'}
+function renderAll(){renderHome();renderInput();renderSettings()}
+
+/* --- 操作 --- */
+function afterEdit(){ensurePlanned(state);save();renderAll()}
+function addQuick(){const amt=+$("qAmt").value||0;if(!amt)return alert("金額を入れてください");
+ const memo=$("qKind").value==="memo";
+ const t={kind:memo?"memo":$("qType").value,memoType:$("qType").value,name:$("qCat").value||"その他",
+  amount:amt,date:todayStr(),account:$("qAccount").value,status:"done",source:"quick"};
+ if(!addTransaction(state,t))return alert("同じ記録が既にあります（二重登録防止）");
+ $("qAmt").value="";afterEdit()}
+function addTxForm(){const amt=+$("tAmt").value||0;if(!amt)return alert("金額を入れてください");
+ const t={kind:$("tType").value,name:$("tName").value||"入出金",amount:amt,date:$("tDate").value||todayStr(),
+  account:$("tAccount").value,status:$("tStatus").value,source:"manual"};
+ if(!addTransaction(state,t))return alert("同じ記録が既にあります（二重登録防止）");
+ $("tAmt").value="";$("tName").value="";afterEdit()}
+function addTransfer(){const amt=+$("trAmt").value||0;if(!amt)return alert("金額を入れてください");
+ const from=$("trDir").value.split("-")[0];
+ state.transactions.push({id:uid(),kind:"transfer",name:"口座移動",amount:amt,date:todayStr(),account:from,status:"done",source:"manual"});
+ $("trAmt").value="";afterEdit()}
+function addCorrection(){const bal=balances(state);let made=false;
+ [["bank",$("cBank").value],["wallet",$("cWallet").value]].forEach(([acc,v])=>{
+  if(v===""||v===null)return;const diff=(+v||0)-bal[acc];if(!diff)return;
+  state.transactions.push({id:uid(),kind:"correction",name:"残高補正（"+(acc==="bank"?"銀行":"財布")+"）",
+   amount:diff,date:todayStr(),account:acc,status:"done",source:"correction"});made=true});
+ if(!made)return alert("差がありません");afterEdit()}
+function saveBill(){const amt=+$("billAmt").value||0;const date=$("billDate").value;
+ const inc=[...document.querySelectorAll(".bill-inc")].filter(x=>x.checked).map(x=>x.value);
+ state.transactions=state.transactions.filter(t=>!(t.kind==="cardBill"&&t.status==="planned"));
+ if(amt>0&&date)state.transactions.push({id:"bill:"+date.slice(0,7),kind:"cardBill",name:"カード請求",
+  amount:amt,date,account:"bank",status:"planned",source:"bill",includedTemplateIds:inc});
+ afterEdit()}
+function doneTx(id){if(markDone(state,id))afterEdit()}
+function cancelTx(id){const t=state.transactions.find(x=>x.id===id);if(t){t.status="cancelled";afterEdit()}}
+function saveOpening(){state.opening.bank=+$("openBank").value||0;state.opening.wallet=+$("openWallet").value||0;afterEdit()}
+function collectTemplates(){
+ document.querySelectorAll("[data-inc]").forEach((el,i)=>{const t=state.incomes[i];if(!t)return;
+  t.name=el.querySelector(".m-name").value;t.amount=+el.querySelector(".m-amt").value||0;
+  t.day=+el.querySelector(".m-day").value||1;t.type=el.querySelector(".m-type").value;
+  t.months=el.querySelector(".m-months").value.split(",").map(v=>+v).filter(v=>v>=1&&v<=12);
+  t.active=el.querySelector(".m-active").checked});
+ document.querySelectorAll("[data-fx]").forEach((el,i)=>{const t=state.fixed[i];if(!t)return;
+  t.name=el.querySelector(".m-name").value;t.amount=+el.querySelector(".m-amt").value||0;
+  t.day=+el.querySelector(".m-day").value||1;t.pay=el.querySelector(".m-pay").value;
+  t.active=el.querySelector(".m-active").checked})}
+function saveTemplates(){collectTemplates();afterEdit()}
+function addTemplate(kind){collectTemplates();
+ if(kind==="incomes")state.incomes.push({id:uid(),name:"",amount:0,day:1,type:"monthly",months:[],active:true});
+ else state.fixed.push({id:uid(),name:"",amount:0,day:1,pay:"bank",active:true});
+ renderSettings()}
+function delTemplate(kind,i){collectTemplates();
+ (kind==="inc"?state.incomes:state.fixed).splice(i,1);afterEdit()}
+function saveCommute(){state.commute={on:$("commuteOn").checked,amount:+$("commuteAmt").value||0,
+ adjust:+$("commuteAdjust").value||0,
+ holidays:$("commuteHolidays").value.split(/\s+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x))};afterEdit()}
 function collectNisa(){const names=document.querySelectorAll(".n-name"),vals=document.querySelectorAll(".n-val");
  state.nisa=state.nisa.map((n,i)=>({id:n.id,name:names[i]?.value||"",value:+vals[i]?.value||0}))}
-function saveNisa(){collectNisa();save();renderNisaTotal()}
-function addNisa(){collectNisa();state.nisa.push({id:uid(),name:"",value:0});render()}
-function delNisa(i){collectNisa();state.nisa.splice(i,1);render()}
-function saveCommute(){state.commute={on:$("commuteOn").checked,amount:+$("commuteAmt").value||0,adjust:+$("commuteAdjust").value||0};save();recalc(true)}
-function addQuick(){const amt=+$("qAmt").value||0;if(!amt)return alert("金額を入れてください");
- const type=$("qType").value;
- state.history.push({id:uid(),date:new Date().toISOString().slice(0,10),cat:$("qCat").value||"その他",amount:amt,type});
- if($("qDeduct").checked)state.bank+=(type==="income"?amt:-amt);
- $("qAmt").value="";save();render();recalc(true)}
+function saveNisa(){collectNisa();save();renderSettings()}
+function addNisa(){collectNisa();state.nisa.push({id:uid(),name:"",value:0});renderSettings()}
+function delNisa(i){collectNisa();state.nisa.splice(i,1);save();renderSettings()}
 function exportData(){$("jsonBox").value=JSON.stringify(state,null,2)}
 function importData(){try{const v=JSON.parse($("jsonBox").value);
- localStorage.setItem("kakei-v4-pre-import-backup",JSON.stringify(state));
- state=v.v90?Object.assign(emptyState(),v):migrate(v);save();render();recalc(true);alert("読み込みました")}
+  if(!v||typeof v!=="object")throw new Error("bad");
+  backupRaw(JSON.stringify(state),"pre-import");
+  state=v.schemaVersion===2?Object.assign(emptyState(),v):migrateToV2(v);
+  ensurePlanned(state);loadError="";save();manualRecalcSilent();save();renderAll();alert("読み込みました")}
  catch(e){alert("JSONが読めませんでした")}}
-if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(reg=>{
- window.__swReg=reg;}).catch(()=>{})}
-function checkUpdate(){const reg=window.__swReg;if(reg&&reg.waiting){reg.waiting.postMessage({type:"SKIP_WAITING"});setTimeout(()=>location.reload(),500)}else recalc(true)}
-render();recalc(false);
+function restoreBackup(k){try{const raw=localStorage.getItem(k);if(!raw)return;
+  backupRaw(JSON.stringify(state),"pre-restore");
+  const v=JSON.parse(raw);
+  state=v.schemaVersion===2?Object.assign(emptyState(),v):migrateToV2(v);
+  ensurePlanned(state);loadError="";manualRecalcSilent();save();renderAll();alert("戻しました")}
+ catch(e){alert("復元できませんでした")}}
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(reg=>{window.__swReg=reg}).catch(()=>{})}
+function checkAppUpdate(){const reg=window.__swReg;
+ if(reg&&reg.waiting){reg.waiting.postMessage({type:"SKIP_WAITING"});setTimeout(()=>location.reload(),500)}
+ else if(reg){reg.update().then(()=>alert(reg.waiting?"更新があります。もう一度押してください":"最新版です"))}
+ else alert("更新を確認できませんでした")}
+renderAll();
 </script></body></html>
